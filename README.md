@@ -1,52 +1,72 @@
 # Tacet Radio — catalog pipeline
 
-Builds a clean, curated internet-radio catalog from the community-maintained
-[radio-browser.info](https://www.radio-browser.info/) database. The catalog is
-the starting point for an LLM curator; the cleaner this list, the less it has
-to fix.
+Builds a curated internet-radio catalog for an audiophile music server:
+the cream of the crop, for people who care about music and sound.
 
-## Pipeline (current)
+## Why seeds, not popularity
 
-1. **Fetch** — the API has no minimum-click filter, but it orders by
-   `clickcount`: we pull the top stations in one request and require the tail
-   to fall below the popularity gate (proof nothing popular was missed). A
-   full-table pull with a `/json/stats` completeness check is the fallback
-   when the votes path is enabled. Mirror discovery + failover, and
-   `hidebroken=true` (upstream health checks are trusted; we do not probe
-   streams ourselves).
-2. **Filter** — recent successful upstream check, usable stream URL, non-empty
-   name, and some popularity. The gate is `clickcount` (a rolling window of
-   reported plays); upstream votes are heavily farmed and disabled by default.
-   Thresholds live in `config.toml`. Unknown bitrate (`0`) is kept and
-   represented as unknown.
-3. **Dedupe** — merge entries sharing a normalized stream URL (http/https,
-   default ports, trailing slashes). The winner keeps its own upstream values;
-   losing `stationuuid`s are preserved as `alias_stationuuids` and tags are
-   unioned. Same-brand stations with different streams stay separate.
+We started with a popularity-gated pull from
+[radio-browser.info](https://www.radio-browser.info/) and proved it selects
+for the wrong audience: `clickcount` only measures plays reported by
+radio-browser apps in a rolling 24h window, and `votes` are industrially
+farmed. Connoisseur stations (Naim, KCRW, KFJC, Nightwave Plaza…) sit far
+below any popularity gate while generic format stations sail through.
 
-Outputs (under `data/`, gitignored):
+So the pipeline is **seed-first**: human-curated lists are the source of
+taste; radio-browser is the **enrichment/connection layer** — every station
+resolves to its upstream `stationuuid` so we keep live metadata, health
+checks, and player click reporting. The LLM curator (next stage) judges the
+seeds and *nominates* further stations from world knowledge, resolved the
+same way. Discovery by taste, not by plays.
 
-- `raw_stations.json` — verbatim upstream snapshot (provenance / replay)
-- `stations.json` — the clean catalog: normalized records, run stats, and each
-  station's `stationuuid` + aliases for live lookup and click reporting
+## Pipeline
+
+1. **Download** — shallow-clone each curated source repo (commit recorded).
+   Sources live in `config.toml` (`[[seed_sources]]`), attributed with license.
+2. **Parse** — m3u playlists: `#EXTINF` titles, `# Homepage:` comments,
+   `# Group:` / `#EXTGENRE:` genres; per-station and by-genre layouts;
+   `DEMOTED/` entries flagged, not dropped.
+3. **Merge** — same station across sources via normalized name or shared
+   stream URL; sources, URLs, and metadata unioned with provenance.
+4. **Resolve** — match each nomination against radio-browser (shared stream
+   URL = exact; name similarity = strong). Exact/strong matches attach the
+   upstream record; weak matches are kept as `upstream_candidate` for curator
+   review, never attached (a wrong identity means wrong clicks and live
+   lookup). Transient API errors are retried with backoff; a failed lookup
+   never kills the run — the nomination is kept with `resolve_error` for the
+   next pass. Unresolved nominations stay as seed-only entries.
+5. **Artwork** — each station gets an `artwork` field with provenance
+   (currently the upstream favicon; homepage og:image extraction is the
+   planned upgrade).
+
+Output: `data/seeds.json` — nominations + genres + homepages + stream URLs +
+upstream matches + artwork + per-source provenance. This is the LLM curator's
+input.
 
 ## Usage
 
 ```sh
 uv sync
-uv run tacet-radio            # full run
-uv run tacet-radio --limit 500  # quick dev run
+uv run tacet-radio                # full run: download, merge, resolve
+uv run tacet-radio --no-resolve   # parse/merge only, offline
+uv run tacet-radio --limit 20     # quick dev run
 uv run pytest
 ```
 
-## Etiquette
+## Etiquette & licensing
 
 This project follows the radio-browser API rules: DNS mirror discovery with
-failover, a real User-Agent, and polite pagination. Player apps (not this
+failover, a real User-Agent, and polite request rates. Player apps (not this
 pipeline) must report plays via `/json/url/{stationuuid}` at play time.
+
+Seed sources are attributed in `seeds.json` with repo, commit, and license.
+We ingest facts (station names, stream URLs) and community metadata; check
+each source's license before redistributing its creative content.
 
 ## Planned
 
-- LLM curation pass over the clean list (genres, descriptions, quality notes)
-- Editorial overlays as code (YAML in this repo)
+- LLM curator over `seeds.json` (OpenRouter): genre normalization, brand
+  families, tiering, descriptions, and nominations that feed back into the
+  seed pool
+- Editorial overlays as code (YAML in this repo), human overrides win
 - Publish the catalog as a GitHub release artifact (`releases/latest`)

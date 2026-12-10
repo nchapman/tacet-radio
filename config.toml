@@ -2,21 +2,26 @@
 # Every value here is also the built-in default; the file is optional.
 
 [fetch]
-# Candidates are pulled top-first by clickcount in a single request (~5k rows,
-# ~6 MB) with a boundary guard; a full-table pull is the fallback. The server
-# does not support compression.
 timeout = 120           # per-request timeout, seconds
-
-[filter]
-# "Some popularity": clickcount is a rolling window of reported plays — the
-# honest signal. Upstream votes are heavily farmed, so the votes path is
-# disabled by default (0 = disabled). clicks>=25 keeps ~1.7k stations.
-min_votes = 0
-min_clickcount = 25
-popularity_match = "any"   # "any" (votes OR clicks) or "all" (both enabled paths)
-# Trust upstream health checks, but only recent ones. Their check cycle runs
-# ~7-10 days, so 14 covers a full cycle plus buffer. 0 disables.
-max_check_age_days = 14
 
 [output]
 dir = "data"
+
+[seeds]
+cache_dir = ".cache/seeds"
+
+# Curated seed sources. Facts (names, URLs) are ingested with attribution;
+# check each source's license before redistributing its creative content.
+[[seed_sources]]
+name = "mikepierce/internet-radio-streams"
+repo = "https://github.com/mikepierce/internet-radio-streams"
+branch = "main"
+license = "unlicensed (facts only: names and stream URLs; attributed)"
+layout = "per-station"
+
+[[seed_sources]]
+name = "deroverda/recommended-radio-streams"
+repo = "https://github.com/deroverda/recommended-radio-streams"
+branch = "main"
+license = "CC0-1.0"
+layout = "by-genre"

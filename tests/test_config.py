@@ -11,13 +11,14 @@ def test_defaults_when_file_missing(tmp_path):
 def test_overrides_from_toml(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text(
-        '[filter]\nmin_votes = 10\npopularity_match = "all"\n'
         '[fetch]\ntimeout = 60\n'
         '[output]\ndir = "out"\n'
+        '[seeds]\ncache_dir = "cache"\n'
+        '[[seed_sources]]\nname = "x"\nrepo = "https://example.com/x"\nlayout = "by-genre"\n'
     )
     cfg = load_config(path)
-    assert cfg.filters.min_votes == 10
-    assert cfg.filters.popularity_match == "all"
-    assert cfg.filters.min_clickcount == 25  # untouched default
     assert cfg.timeout == 60
     assert cfg.output_dir == Path("out")
+    assert cfg.seed_cache == Path("cache")
+    assert len(cfg.seed_sources) == 1
+    assert cfg.seed_sources[0].layout == "by-genre"

@@ -1,4 +1,8 @@
-"""Command-line entry point: build the clean station list."""
+"""Command-line entry point: build the enriched seed catalog.
+
+Downloads human-curated station lists, parses and merges them, and resolves
+each against radio-browser so every station keeps its upstream connection.
+"""
 
 from __future__ import annotations
 
@@ -9,14 +13,14 @@ from dataclasses import replace
 from pathlib import Path
 
 from .config import load_config
-from .pipeline import run_pipeline
 from .radiobrowser import RadioBrowserClient
+from .seeds import build_seeds
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="tacet-radio",
-        description="Fetch radio-browser stations and build a clean, deduped catalog.",
+        description="Build the Tacet Radio catalog from curated seed lists, enriched via radio-browser.",
     )
     parser.add_argument(
         "--config",
@@ -25,8 +29,11 @@ def main(argv: list[str] | None = None) -> int:
         help="TOML config file (defaults apply if absent)",
     )
     parser.add_argument("--out", type=Path, default=None, help="override output directory")
-    parser.add_argument("--limit", type=int, default=None, help="cap stations fetched (dev runs)")
     parser.add_argument("--server", default=None, help="pin a single API mirror (debugging)")
+    parser.add_argument("--limit", type=int, default=None, help="cap stations processed (dev runs)")
+    parser.add_argument(
+        "--no-resolve", action="store_true", help="parse and merge only; skip radio-browser lookup"
+    )
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
 
@@ -39,19 +46,27 @@ def main(argv: list[str] | None = None) -> int:
     if args.out is not None:
         cfg = replace(cfg, output_dir=args.out)
 
-    client = RadioBrowserClient(
-        servers=[args.server] if args.server else None,
-        timeout=cfg.timeout,
-    )
-    catalog = run_pipeline(cfg, client, max_stations=args.limit)
+    client = None
+    if not args.no_resolve:
+        client = RadioBrowserClient(
+            servers=[args.server] if args.server else None,
+            timeout=cfg.timeout,
+        )
+    catalog = build_seeds(cfg, client, resolve=not args.no_resolve, limit=args.limit)
 
     stats = catalog["stats"]
-    print(f"\nsource:   {catalog['source']['server']}")
-    print(f"fetched:  {stats['fetched']}")
-    for reason, count in stats["rejected"].items():
-        print(f"rejected: {count:>6}  ({reason})")
-    print(f"merged:   {stats['duplicates_merged']} duplicate entries")
-    print(f"catalog:  {stats['stations']} stations -> {cfg.output_dir / 'stations.json'}")
+    print(f"\nnominations: {stats['nominations']} from {len(catalog['sources'])} sources")
+    print(f"merged:      {stats['merged_away']} cross-source duplicates")
+    print(f"stations:    {stats['stations']} ({stats['demoted']} demoted)")
+    if not args.no_resolve:
+        r = stats["resolved"]
+        print(f"resolved:    exact={r['exact']} strong={r['strong']}")
+        print(f"candidates:  {stats['weak_candidates']} weak matches (curator review)")
+        print(f"unresolved:  {stats['unresolved']} (kept as seed-only)")
+        if stats["resolve_errors"]:
+            print(f"errors:      {stats['resolve_errors']} (kept; re-run to retry)")
+    print(f"artwork:     {stats['with_artwork']}/{stats['stations']} stations")
+    print(f"output:      {cfg.output_dir / 'seeds.json'}")
     return 0
 
 
