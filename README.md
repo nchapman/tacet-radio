@@ -35,9 +35,11 @@ same way. Discovery by taste, not by plays.
    lookup). Transient API errors are retried with backoff; a failed lookup
    never kills the run — the nomination is kept with `resolve_error` for the
    next pass. Unresolved nominations stay as seed-only entries.
-5. **Artwork** — each station gets an `artwork` field with provenance
-   (currently the upstream favicon; homepage og:image extraction is the
-   planned upgrade).
+5. **Artwork** — each station gets an `artwork` field with provenance.
+   Homepage `og:image` / `twitter:image` / apple-touch-icon extraction is
+   preferred (proper logos/hero images); the upstream favicon is the
+   fallback. Homepages are fetched in a small thread pool (one request per
+   host), bounded to the first 256 KB of HTML. `--no-artwork` skips the pass.
 
 Output: `data/seeds.json` — nominations + genres + homepages + stream URLs +
 upstream matches + artwork + per-source provenance. This is the LLM curator's

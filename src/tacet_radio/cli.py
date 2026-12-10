@@ -34,6 +34,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-resolve", action="store_true", help="parse and merge only; skip radio-browser lookup"
     )
+    parser.add_argument(
+        "--no-artwork", action="store_true", help="skip homepage artwork fetching"
+    )
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
 
@@ -52,7 +55,9 @@ def main(argv: list[str] | None = None) -> int:
             servers=[args.server] if args.server else None,
             timeout=cfg.timeout,
         )
-    catalog = build_seeds(cfg, client, resolve=not args.no_resolve, limit=args.limit)
+    catalog = build_seeds(
+        cfg, client, resolve=not args.no_resolve, limit=args.limit, fetch_artwork=not args.no_artwork
+    )
 
     stats = catalog["stats"]
     print(f"\nnominations: {stats['nominations']} from {len(catalog['sources'])} sources")
@@ -65,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"unresolved:  {stats['unresolved']} (kept as seed-only)")
         if stats["resolve_errors"]:
             print(f"errors:      {stats['resolve_errors']} (kept; re-run to retry)")
-    print(f"artwork:     {stats['with_artwork']}/{stats['stations']} stations")
+    print(f"artwork:     {stats['with_artwork']}/{stats['stations']} stations {stats['artwork_sources']}")
     print(f"output:      {cfg.output_dir / 'seeds.json'}")
     return 0
 

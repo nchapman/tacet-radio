@@ -162,7 +162,7 @@ def test_build_seeds_end_to_end(tmp_path, monkeypatch):
             }]
 
     cfg = replace(Config(output_dir=tmp_path / "out"), seed_sources=sources)
-    catalog = seeds_mod.build_seeds(cfg, FakeClient())
+    catalog = seeds_mod.build_seeds(cfg, FakeClient(), fetch_artwork=False)
 
     assert catalog["stats"]["nominations"] == 2
     assert catalog["stats"]["merged_away"] == 1  # shared stream URL
@@ -203,6 +203,63 @@ def test_weak_match_kept_as_candidate_not_attached(tmp_path, monkeypatch):
     assert catalog["stats"]["weak_candidates"] == 1
     assert catalog["stats"]["resolved"] == {"exact": 0, "strong": 0}
     assert station["artwork"] is None
+
+
+def test_artwork_prefers_homepage_og_over_favicon(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from tacet_radio import artwork as artwork_mod
+    from tacet_radio import seeds as seeds_mod
+    from tacet_radio.config import Config
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "A.m3u").write_text(
+        "# Homepage: https://station.example\n#EXTINF:-1,Station A\nhttp://a/stream\n"
+    )
+    source = SeedSource(name="a", repo="https://example.com/a", layout="per-station")
+    monkeypatch.setattr(seeds_mod, "download_source", lambda s, cache: (repo, "c0ffee"))
+    monkeypatch.setattr(
+        artwork_mod,
+        "fetch_homepage_image",
+        lambda homepage, timeout=15.0: ("https://cdn.example/hero.png", "homepage-og"),
+    )
+
+    class FakeClient:
+        def get_json(self, path, params=None):
+            return [{"name": "Station A", "url_resolved": "http://a/stream", "favicon": "https://x/icon.png"}]
+
+    cfg = replace(Config(output_dir=tmp_path / "out"), seed_sources=(source,))
+    catalog = seeds_mod.build_seeds(cfg, FakeClient())
+    station = catalog["stations"][0]
+    assert station["artwork"] == {"url": "https://cdn.example/hero.png", "source": "homepage-og"}
+    assert catalog["stats"]["artwork_sources"] == {"homepage-og": 1}
+
+
+def test_artwork_falls_back_to_favicon_when_fetch_fails(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from tacet_radio import artwork as artwork_mod
+    from tacet_radio import seeds as seeds_mod
+    from tacet_radio.config import Config
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "A.m3u").write_text(
+        "# Homepage: https://station.example\n#EXTINF:-1,Station A\nhttp://a/stream\n"
+    )
+    source = SeedSource(name="a", repo="https://example.com/a", layout="per-station")
+    monkeypatch.setattr(seeds_mod, "download_source", lambda s, cache: (repo, "c0ffee"))
+    monkeypatch.setattr(artwork_mod, "fetch_homepage_image", lambda homepage, timeout=15.0: None)
+
+    class FakeClient:
+        def get_json(self, path, params=None):
+            return [{"name": "Station A", "url_resolved": "http://a/stream", "favicon": "https://x/icon.png"}]
+
+    cfg = replace(Config(output_dir=tmp_path / "out"), seed_sources=(source,))
+    catalog = seeds_mod.build_seeds(cfg, FakeClient())
+    station = catalog["stations"][0]
+    assert station["artwork"] == {"url": "https://x/icon.png", "source": "upstream-favicon"}
 
 
 def test_build_seeds_tolerates_resolve_errors(tmp_path, monkeypatch):

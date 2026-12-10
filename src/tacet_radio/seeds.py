@@ -12,6 +12,7 @@ import logging
 import re
 import shutil
 import subprocess
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -258,12 +259,41 @@ def _artwork(station: dict[str, Any]) -> dict[str, str] | None:
     return None
 
 
+def _enrich_artwork(stations: list[dict[str, Any]]) -> None:
+    """Prefer homepage og:image over the upstream favicon.
+
+    Each homepage is a different host, so a small thread pool is polite
+    (one request per host) and much faster than sequential fetching.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    from .artwork import fetch_homepage_image
+
+    targets = [s for s in stations if s.get("homepage")]
+
+    def work(station: dict[str, Any]) -> None:
+        result = fetch_homepage_image(station["homepage"])
+        if result:
+            url, source = result
+            station["artwork"] = {"url": url, "source": source}
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(work, targets))
+    log.info(
+        "artwork: %d/%d stations (%d homepages checked)",
+        sum(1 for s in stations if s["artwork"]),
+        len(stations),
+        len(targets),
+    )
+
+
 def build_seeds(
     cfg: Any,
     client: Any = None,
     resolve: bool = True,
     limit: int | None = None,
     now: Any = None,
+    fetch_artwork: bool = True,
 ) -> dict[str, Any]:
     """Download seed sources, parse, merge, resolve upstream, write seeds.json."""
     from datetime import datetime, timezone
@@ -339,6 +369,8 @@ def build_seeds(
 
     for station in stations:
         station["artwork"] = _artwork(station)
+    if resolve and client is not None and fetch_artwork:
+        _enrich_artwork(stations)
 
     catalog = {
         "schema_version": 1,
@@ -353,6 +385,9 @@ def build_seeds(
             "unresolved": unresolved,
             "resolve_errors": resolve_errors,
             "with_artwork": sum(1 for s in stations if s["artwork"]),
+            "artwork_sources": dict(
+                sorted(Counter(s["artwork"]["source"] for s in stations if s["artwork"]).items())
+            ),
             "demoted": sum(1 for s in stations if s["demoted"]),
         },
         "stations": stations,
