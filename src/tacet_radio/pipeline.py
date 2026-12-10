@@ -16,12 +16,14 @@ from typing import Any
 
 from .config import Config
 from .dedupe import dedupe
-from .filters import rejection_reason
-from .radiobrowser import RadioBrowserClient
+from .filters import _int, rejection_reason
+from .radiobrowser import MAX_LIMIT, RadioBrowserClient
 
 log = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
+# First top-clicks pull size; doubled until the tail falls below the gate.
+POPULAR_PULL_START = 5000
 
 # Upstream fields we ship in the catalog; everything else stays in the raw snapshot.
 _CATALOG_FIELDS = (
@@ -45,6 +47,7 @@ _CATALOG_FIELDS = (
     "lastcheckok",
     "lastchecktime",
     "lastcheckoktime",
+    "ssl_error",
 )
 
 
@@ -71,6 +74,53 @@ def catalog_record(station: dict[str, Any]) -> dict[str, Any]:
     return record
 
 
+def _require_order_honored(raw: list[dict[str, Any]]) -> None:
+    """The API silently ignores unknown order keys; verify it honored ours.
+
+    A wrongly-ordered response would end in low-click rows that pass the
+    boundary guard, publishing a truncated catalog. Real data interleaves
+    low-click entries among high ones, so the property that matters is the
+    tail falling below the head, not strict monotonicity.
+    """
+    if raw and _int(raw[-1].get("clickcount")) > _int(raw[0].get("clickcount")):
+        raise RuntimeError("server ignored order=clickcount; refusing a possibly truncated snapshot")
+
+
+def _fetch_raw(
+    cfg: Config,
+    client: RadioBrowserClient,
+    max_stations: int | None = None,
+) -> list[dict[str, Any]]:
+    """Fetch the candidate set as cheaply as the gate allows.
+
+    The API has no minimum-clickcount filter, but it can order by clickcount:
+    for a clicks-only gate, pull the top stations and require the tail to fall
+    below the gate — proof that everything popular enough was captured. If the
+    votes path is enabled (not expressible server-side), fall back to a full
+    pull with the /json/stats completeness check.
+    """
+    f = cfg.filters
+    clicks_only = f.min_clickcount > 0 and f.min_votes == 0
+    if not clicks_only:
+        return client.fetch_stations(max_stations=max_stations)
+    if max_stations is not None:
+        raw = client.fetch_stations(max_stations=max_stations, order="clickcount", reverse=True)
+        _require_order_honored(raw)
+        return raw
+
+    limit = POPULAR_PULL_START
+    while True:
+        raw = client.fetch_stations(max_stations=limit, order="clickcount", reverse=True)
+        _require_order_honored(raw)
+        if not raw or _int(raw[-1].get("clickcount")) < f.min_clickcount:
+            return raw
+        if limit >= MAX_LIMIT:
+            log.warning("popularity gate spans the whole table; falling back to full pull")
+            return client.fetch_stations()
+        log.info("tail still above gate at limit %d; widening", limit)
+        limit = min(limit * 2, MAX_LIMIT)
+
+
 def run_pipeline(
     cfg: Config,
     client: RadioBrowserClient,
@@ -81,7 +131,7 @@ def run_pipeline(
     fetched_at = now.isoformat(timespec="seconds")
 
     log.info("fetching stations from %s", client.current_server)
-    raw = list(client.iter_stations(page_size=cfg.page_size, max_stations=max_stations))
+    raw = _fetch_raw(cfg, client, max_stations=max_stations)
     log.info("fetched %d stations", len(raw))
 
     rejected: Counter[str] = Counter()

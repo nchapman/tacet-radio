@@ -2,9 +2,10 @@
 # Every value here is also the built-in default; the file is optional.
 
 [fetch]
-page_size = 5000        # stations per API page
-page_pause = 0.5        # seconds between pages (be polite to the commons)
-timeout = 30            # per-request timeout, seconds
+# Candidates are pulled top-first by clickcount in a single request (~5k rows,
+# ~6 MB) with a boundary guard; a full-table pull is the fallback. The server
+# does not support compression.
+timeout = 120           # per-request timeout, seconds
 
 [filter]
 # "Some popularity": clickcount is a rolling window of reported plays — the

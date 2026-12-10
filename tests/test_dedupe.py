@@ -47,6 +47,16 @@ class TestDedupe:
         # winner keeps its own upstream values, not aggregates
         assert kept[0]["clickcount"] == 10
 
+    def test_clean_http_beats_broken_https(self, station_factory):
+        broken_https = station_factory(stationuuid="bad-cert", ssl_error=1)
+        clean_http = station_factory(
+            stationuuid="clean",
+            url_resolved="http://stream.example.com/listen",
+            ssl_error=0,
+        )
+        kept, _ = dedupe([broken_https, clean_http])
+        assert kept[0]["stationuuid"] == "clean"
+
     def test_tags_unioned_across_aliases(self, station_factory):
         a = station_factory(stationuuid="a", tags="jazz,ambient")
         b = station_factory(

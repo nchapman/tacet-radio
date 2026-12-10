@@ -7,9 +7,13 @@ to fix.
 
 ## Pipeline (current)
 
-1. **Fetch** — full station snapshot via the radio-browser API, with mirror
-   discovery, failover, and `hidebroken=true` (upstream health checks are
-   trusted; we do not probe streams ourselves).
+1. **Fetch** — the API has no minimum-click filter, but it orders by
+   `clickcount`: we pull the top stations in one request and require the tail
+   to fall below the popularity gate (proof nothing popular was missed). A
+   full-table pull with a `/json/stats` completeness check is the fallback
+   when the votes path is enabled. Mirror discovery + failover, and
+   `hidebroken=true` (upstream health checks are trusted; we do not probe
+   streams ourselves).
 2. **Filter** — recent successful upstream check, usable stream URL, non-empty
    name, and some popularity. The gate is `clickcount` (a rolling window of
    reported plays); upstream votes are heavily farmed and disabled by default.

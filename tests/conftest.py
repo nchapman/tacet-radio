@@ -27,6 +27,7 @@ def make_station(**overrides):
         lastcheckok=1,
         lastchecktime="2026-02-10 06:00:00",
         lastcheckoktime="2026-02-10 06:00:00",
+        ssl_error=0,
         clickcount=100,
         clicktrend=5,
     )

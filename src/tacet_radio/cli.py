@@ -42,7 +42,6 @@ def main(argv: list[str] | None = None) -> int:
     client = RadioBrowserClient(
         servers=[args.server] if args.server else None,
         timeout=cfg.timeout,
-        page_pause=cfg.page_pause,
     )
     catalog = run_pipeline(cfg, client, max_stations=args.limit)
 

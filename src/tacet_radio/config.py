@@ -12,9 +12,7 @@ from .filters import FilterConfig
 @dataclass(frozen=True)
 class Config:
     filters: FilterConfig = field(default_factory=FilterConfig)
-    page_size: int = 5000
-    page_pause: float = 0.5
-    timeout: float = 30.0
+    timeout: float = 120.0
     output_dir: Path = Path("data")
 
 
@@ -33,8 +31,6 @@ def load_config(path: Path | None) -> Config:
             popularity_match=filt.get("popularity_match", FilterConfig.popularity_match),
             max_check_age_days=filt.get("max_check_age_days", FilterConfig.max_check_age_days),
         ),
-        page_size=fetch.get("page_size", Config.page_size),
-        page_pause=fetch.get("page_pause", Config.page_pause),
         timeout=fetch.get("timeout", Config.timeout),
         output_dir=Path(out.get("dir", str(Config.output_dir))),
     )

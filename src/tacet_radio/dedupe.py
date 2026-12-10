@@ -65,9 +65,12 @@ def _safe_int(value: Any) -> int:
 
 
 def _winner_key(station: dict[str, Any]) -> tuple:
+    # A clean HTTP stream beats an HTTPS one with a broken certificate.
+    ssl_ok = 0 if _safe_int(station.get("ssl_error")) == 1 else 1
     https = 1 if (station.get("url_resolved") or "").startswith("https://") else 0
     # Clicks before votes: reported plays are honest, votes are farmed.
     return (
+        ssl_ok,
         https,
         _safe_int(station.get("clickcount")),
         _safe_int(station.get("votes")),
