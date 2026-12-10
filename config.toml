@@ -1,0 +1,21 @@
+# Tacet Radio catalog pipeline configuration.
+# Every value here is also the built-in default; the file is optional.
+
+[fetch]
+page_size = 5000        # stations per API page
+page_pause = 0.5        # seconds between pages (be polite to the commons)
+timeout = 30            # per-request timeout, seconds
+
+[filter]
+# "Some popularity": clickcount is a rolling window of reported plays — the
+# honest signal. Upstream votes are heavily farmed, so the votes path is
+# disabled by default (0 = disabled). clicks>=25 keeps ~1.7k stations.
+min_votes = 0
+min_clickcount = 25
+popularity_match = "any"   # "any" (votes OR clicks) or "all" (both enabled paths)
+# Trust upstream health checks, but only recent ones. Their check cycle runs
+# ~7-10 days, so 14 covers a full cycle plus buffer. 0 disables.
+max_check_age_days = 14
+
+[output]
+dir = "data"
