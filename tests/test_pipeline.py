@@ -63,12 +63,23 @@ def test_pipeline_end_to_end(station_factory, now, tmp_path):
     assert station["languagecodes"] == ["eng"]
     assert station["hls"] is False
     assert station["bitrate"] == 128
+    # coords ship when present, null when not
+    assert station["geo_lat"] is None
+    assert station["geo_long"] is None
 
     # Both artifacts written; raw snapshot keeps everything verbatim.
     written = json.loads((tmp_path / "stations.json").read_text())
     assert written == catalog
     raw_written = json.loads((tmp_path / "raw_stations.json").read_text())
     assert raw_written == raw
+
+
+def test_geo_coords_ship_when_present(station_factory, now, tmp_path):
+    station = station_factory(geo_lat=40.75, geo_long=-73.97)
+    catalog = run_pipeline(Config(output_dir=tmp_path), FakeClient([station]), now=now)
+    kept = catalog["stations"][0]
+    assert kept["geo_lat"] == 40.75
+    assert kept["geo_long"] == -73.97
 
 
 def test_pipeline_empty_input(now, tmp_path):

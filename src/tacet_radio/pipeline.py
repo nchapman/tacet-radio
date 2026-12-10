@@ -48,6 +48,10 @@ _CATALOG_FIELDS = (
     "lastchecktime",
     "lastcheckoktime",
     "ssl_error",
+    # Broadcast-origin coords when upstream has them (~27% coverage, ~99%
+    # within their country; null/absent = unknown).
+    "geo_lat",
+    "geo_long",
 )
 
 
