@@ -1,0 +1,119 @@
+from tacet_radio.catalog import build_catalog
+
+
+def seeds(stations, generated_at="2026-01-01T00:00:00+00:00"):
+    return {
+        "schema_version": 1,
+        "generated_at": generated_at,
+        "sources": [
+            {"name": "a/repo", "repo": "https://github.com/a/repo", "license": "CC0",
+             "commit": "abc123", "branch": "main", "retrieved_at": "x", "nominations": 2}
+        ],
+        "stats": {},
+        "stations": stations,
+    }
+
+
+def station(name="KCRW", urls=("http://kcrw/stream",), **extra):
+    base = {
+        "name": name,
+        "homepage": "https://kcrw.com",
+        "genre": "Eclectic",
+        "urls": list(urls),
+        "demoted": False,
+        "sources": [],
+        "upstream": None,
+        "artwork": None,
+    }
+    base.update(extra)
+    return base
+
+
+UPSTREAM = {
+    "confidence": "exact",
+    "score": 1.0,
+    "station": {
+        "stationuuid": "uuid-1",
+        "name": "KCRW Live",
+        "codec": "AAC",
+        "bitrate": 256,
+        "country": "United States",
+        "language": "english",
+        "lastcheckok": True,
+        "lastchecktime_iso8601": "2026-01-01T00:00:00Z",
+        "url_resolved": "http://kcrw/stream",
+        "favicon": "",
+    },
+}
+
+
+class TestBuildCatalog:
+    def test_shape_and_upstream_projection(self):
+        cat = build_catalog(seeds([station(upstream=UPSTREAM, artwork={"url": "https://art/x.png", "source": "homepage-og"})]))
+        assert cat["schema_version"] == 1
+        assert cat["station_count"] == 1
+        s = cat["stations"][0]
+        assert s["id"] == "kcrw"
+        assert s["artwork"] == "https://art/x.png"
+        assert s["radiobrowser"] == {
+            "stationuuid": "uuid-1",
+            "codec": "AAC",
+            "bitrate": 256,
+            "country": "United States",
+            "language": "english",
+            "lastcheckok": True,
+            "lastchecktime": "2026-01-01T00:00:00Z",
+        }
+        assert s["urls"] == ["http://kcrw/stream"]
+
+    def test_demoted_excluded(self):
+        cat = build_catalog(seeds([station(name="Junk", demoted=True), station(name="Good")]))
+        assert [s["name"] for s in cat["stations"]] == ["Good"]
+        assert cat["station_count"] == 1
+
+    def test_seed_only_station_kept_without_upstream(self):
+        cat = build_catalog(seeds([station(name="Some Station")]))
+        s = cat["stations"][0]
+        assert s["radiobrowser"] is None
+        assert s["urls"] == ["http://kcrw/stream"]
+
+    def test_weak_candidate_not_projected(self):
+        s = station(name="NTS 1 London", upstream_candidate={"confidence": "weak", "station": {"stationuuid": "wrong"}})
+        cat = build_catalog(seeds([s]))
+        assert cat["stations"][0]["radiobrowser"] is None
+
+    def test_ids_unique_and_stable(self):
+        cat = build_catalog(seeds([station(name="FIP"), station(name="FIP")]))
+        ids = [s["id"] for s in cat["stations"]]
+        assert ids == ["fip", "fip-2"]
+        again = build_catalog(seeds([station(name="FIP"), station(name="FIP")]))
+        assert [s["id"] for s in again["stations"]] == ids
+
+    def test_suffix_collision_with_literal_number_name(self):
+        cat = build_catalog(seeds([station(name="FIP"), station(name="FIP"), station(name="FIP 2")]))
+        ids = [s["id"] for s in cat["stations"]]
+        assert ids == ["fip", "fip-2", "fip-2-2"]
+        assert len(set(ids)) == 3
+
+    def test_accented_name_slugs(self):
+        cat = build_catalog(seeds([station(name="Ábaco Libros y Café")]))
+        assert cat["stations"][0]["id"] == "abaco-libros-y-cafe"
+
+    def test_attribution_trimmed(self):
+        cat = build_catalog(seeds([]))
+        assert cat["sources"] == [
+            {"name": "a/repo", "repo": "https://github.com/a/repo", "license": "CC0", "commit": "abc123"}
+        ]
+
+
+class TestExclusions:
+    def test_explicit_exclude(self):
+        cat = build_catalog(
+            seeds([station(name="Spam Radio"), station(name="Good Radio")]),
+            exclude=("Spam Radio",),
+        )
+        assert [s["name"] for s in cat["stations"]] == ["Good Radio"]
+
+    def test_exclude_case_insensitive(self):
+        cat = build_catalog(seeds([station(name="Spam Radio")]), exclude=("spam radio",))
+        assert cat["station_count"] == 0

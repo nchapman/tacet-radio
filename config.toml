@@ -25,3 +25,9 @@ repo = "https://github.com/deroverda/recommended-radio-streams"
 branch = "main"
 license = "CC0-1.0"
 layout = "by-genre"
+
+# Explicit exclusions from catalog.json (exact station names).
+# Confirmed vote-farmed spam; everything else stays, including seasonal
+# and novelty stations — listener choice, not editorial filtering.
+[catalog]
+exclude = ["#1 EDM RADIO | AH.FM", "#1 EDM RADIO Mobile | AH.FM"]

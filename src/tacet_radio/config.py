@@ -15,6 +15,7 @@ class Config:
     output_dir: Path = Path("data")
     seed_sources: tuple[SeedSource, ...] = DEFAULT_SEED_SOURCES
     seed_cache: Path = Path(".cache/seeds")
+    exclude: tuple[str, ...] = ()  # station names kept out of catalog.json
 
 
 def load_config(path: Path | None) -> Config:
@@ -40,4 +41,5 @@ def load_config(path: Path | None) -> Config:
         output_dir=Path(out.get("dir", str(Config.output_dir))),
         seed_sources=sources,
         seed_cache=Path(seeds.get("cache_dir", str(Config.seed_cache))),
+        exclude=tuple(data.get("catalog", {}).get("exclude", [])),
     )

@@ -12,9 +12,11 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+from .catalog import build_catalog
 from .config import load_config
 from .radiobrowser import RadioBrowserClient
 from .seeds import build_seeds
+from .util import write_json_atomic
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -59,6 +61,9 @@ def main(argv: list[str] | None = None) -> int:
         cfg, client, resolve=not args.no_resolve, limit=args.limit, fetch_artwork=not args.no_artwork
     )
 
+    integration = build_catalog(catalog, exclude=cfg.exclude)
+    write_json_atomic(cfg.output_dir / "catalog.json", integration)
+
     stats = catalog["stats"]
     print(f"\nnominations: {stats['nominations']} from {len(catalog['sources'])} sources")
     print(f"merged:      {stats['merged_away']} cross-source duplicates")
@@ -71,7 +76,8 @@ def main(argv: list[str] | None = None) -> int:
         if stats["resolve_errors"]:
             print(f"errors:      {stats['resolve_errors']} (kept; re-run to retry)")
     print(f"artwork:     {stats['with_artwork']}/{stats['stations']} stations {stats['artwork_sources']}")
-    print(f"output:      {cfg.output_dir / 'seeds.json'}")
+    print(f"output:      {cfg.output_dir / 'seeds.json'} (working)")
+    print(f"             {cfg.output_dir / 'catalog.json'} ({integration['station_count']} stations, integration)")
     return 0
 
 
