@@ -12,6 +12,7 @@ import logging
 import re
 import shutil
 import subprocess
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -173,7 +174,9 @@ def collect_nominations(source: SeedSource, repo_dir: Path) -> list[dict[str, An
 
 
 def _name_key(name: str) -> str:
-    key = name.casefold()
+    key = unicodedata.normalize("NFKD", name.casefold())
+    key = "".join(c for c in key if not unicodedata.combining(c))
+    key = key.replace("_", " ")
     key = key.replace(" - ", " ").replace("–", " ").replace("—", " ")
     key = re.sub(r"[^\w\s]", " ", key)
     return " ".join(key.split())

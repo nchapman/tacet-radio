@@ -192,7 +192,10 @@ def test_weak_match_kept_as_candidate_not_attached(tmp_path, monkeypatch):
 
     class FakeClient:
         def get_json(self, path, params=None):
-            return [{"name": "NTS Radio 1", "url_resolved": "http://upstream/nts1", "favicon": ""}]
+            # first call is the byurl lookup (no hit), then the name search
+            return [] if path.startswith("/json/stations/byurl/") else [
+                {"name": "NTS Radio 1", "url_resolved": "http://upstream/nts1", "favicon": ""}
+            ]
 
     cfg = replace(Config(output_dir=tmp_path / "out"), seed_sources=(source,))
     catalog = seeds_mod.build_seeds(cfg, FakeClient())
@@ -277,6 +280,8 @@ def test_build_seeds_tolerates_resolve_errors(tmp_path, monkeypatch):
 
     class FlakyClient:
         def get_json(self, path, params=None):
+            if path.startswith("/json/stations/byurl/"):
+                return []  # byurl misses; name search below handles identity
             if params.get("name") == "Station A":
                 raise ConnectionError("all radio-browser mirrors failed: 502")
             return [{"name": "Station B", "url_resolved": "http://b/stream"}]

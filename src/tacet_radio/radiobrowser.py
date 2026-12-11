@@ -94,6 +94,10 @@ class RadioBrowserClient:
                     resp.raise_for_status()
                     return resp.json()
                 except (requests.RequestException, ValueError) as exc:
+                    # 404 is definitive (e.g. byurl miss), not transient:
+                    # never retry or fail over — let the caller decide.
+                    if isinstance(exc, requests.HTTPError) and exc.response is not None and exc.response.status_code == 404:
+                        raise
                     last_exc = exc
                     if attempt < 2:
                         delay = self.retry_backoff * (2**attempt)

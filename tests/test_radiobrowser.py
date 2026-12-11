@@ -96,3 +96,23 @@ class TestDiscovery:
         servers = discover_servers()
         assert servers
         assert set(servers) <= set(radiobrowser.FALLBACK_SERVERS)
+
+
+class Fake404Session:
+    """Session whose GET always raises a 404 HTTPError."""
+
+    headers: dict = {}
+
+    def get(self, *args, **kwargs):
+        resp = requests.Response()
+        resp.status_code = 404
+        raise requests.HTTPError(response=resp)
+
+
+class TestNotFoundIsNotTransient:
+    def test_404_raises_immediately_without_retry(self):
+        client = RadioBrowserClient(
+            servers=["de1.api.radio-browser.info"], session=Fake404Session()
+        )
+        with pytest.raises(requests.HTTPError):
+            client.get_json("/json/stations/byurl/whatever")
