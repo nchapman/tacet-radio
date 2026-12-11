@@ -163,9 +163,11 @@ def resolve_nomination(
 
     candidates: list[dict[str, Any]] = []
     for query in search_queries(nomination["name"]):
+        # Wide window: clickcount ordering shifts daily, and a narrow
+        # top-N can miss high-bitrate siblings the quality tiebreak needs.
         candidates = client.get_json(
             "/json/stations/search",
-            {"name": query, "limit": 25, "order": "clickcount", "reverse": "true"},
+            {"name": query, "limit": 50, "order": "clickcount", "reverse": "true"},
         )
         if pause:
             time.sleep(pause)
