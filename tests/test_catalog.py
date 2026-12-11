@@ -50,7 +50,7 @@ UPSTREAM = {
 class TestBuildCatalog:
     def test_shape_and_upstream_projection(self):
         cat = build_catalog(seeds([station(upstream=UPSTREAM, artwork={"url": "https://art/x.png", "source": "homepage-og"})]))
-        assert cat["schema_version"] == 2
+        assert cat["schema_version"] == 3
         assert cat["station_count"] == 1
         s = cat["stations"][0]
         assert s["id"] == "kcrw"
@@ -120,6 +120,59 @@ class TestStreamProjection:
         assert cat["stations"][0]["streams"] == [
             {"url": "http://kcrw/stream", "format": "audio", "content_type": "audio/mpeg"},
             {"url": "http://kcrw/hls", "format": "hls", "content_type": None},
+        ]
+
+    def test_optional_audio_metadata_projected_when_known(self):
+        s = station(
+            streams=[
+                {
+                    "url": "http://fip/mp3",
+                    "format": "audio",
+                    "content_type": "audio/mpeg",
+                    "codec": "mp3",
+                    "bitrate": 128,
+                    "bitrate_source": "icy-br",
+                    "sample_rate": 44100,
+                    "channels": 2,
+                    "targets": ["http://leftover/internal"],  # internal-only key
+                },
+                {
+                    "url": "http://bbc/hls",
+                    "format": "hls",
+                    "content_type": None,
+                    "renditions": [{"bandwidth_kbps": 320, "codecs": "mp4a.40.2", "url": "http://bbc/hi.m3u8"}],
+                },
+            ],
+            urls=["http://fip/mp3", "http://bbc/hls"],
+        )
+        cat = build_catalog(seeds([s]))
+        assert cat["stations"][0]["streams"] == [
+            {
+                "url": "http://fip/mp3",
+                "format": "audio",
+                "content_type": "audio/mpeg",
+                "codec": "mp3",
+                "bitrate": 128,
+                "bitrate_source": "icy-br",
+                "sample_rate": 44100,
+                "channels": 2,
+            },
+            {
+                "url": "http://bbc/hls",
+                "format": "hls",
+                "content_type": None,
+                "renditions": [{"bandwidth_kbps": 320, "codecs": "mp4a.40.2", "url": "http://bbc/hi.m3u8"}],
+            },
+        ]
+
+    def test_unknown_metadata_fields_left_unset(self):
+        s = station(
+            streams=[{"url": "http://x/s", "format": "audio", "content_type": None, "codec": None}],
+            urls=["http://x/s"],
+        )
+        cat = build_catalog(seeds([s]))
+        assert cat["stations"][0]["streams"] == [
+            {"url": "http://x/s", "format": "audio", "content_type": None}
         ]
 
 

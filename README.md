@@ -46,7 +46,7 @@ Outputs:
 
 ```jsonc
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "generated_at": "2026-01-01T00:00:00+00:00",
   "sources": [ { "name": "…", "repo": "…", "license": "…", "commit": "…" } ],
   "station_count": 515,
@@ -58,11 +58,21 @@ Outputs:
       "homepage": "https://…",         // may be null
       "artwork": "https://…/logo.png", // may be null
       "urls": ["https://…/stream"],    // probe-verified; first is primary
-      "streams": [                     // per-URL probe results (schema v2)
+      "streams": [                     // per-URL probe results (schema v3)
         {
           "url": "https://…/stream",
           "format": "audio",           // audio | hls | playlist | unknown
-          "content_type": "audio/mpeg"
+          "content_type": "audio/mpeg",
+          // Optional audio-quality facts, present only when detected:
+          "codec": "mp3",              // mp3 | aac | opus | vorbis | flac
+          "profile": "AAC-LC",         // AAC profile when parsed
+          "bitrate": 128,              // kbps
+          "bitrate_source": "icy-br",  // icy-br | stream-header | measured
+          "sample_rate": 44100,        // Hz
+          "channels": 2,
+          "renditions": [              // HLS masters only: advertised variants
+            { "bandwidth_kbps": 320, "codecs": "mp4a.40.2", "url": "https://…/hi.m3u8" }
+          ]
         }
       ],
       "radiobrowser": {                // null when seed-only (still playable)
@@ -82,6 +92,17 @@ Fetch the latest release:
 ```sh
 curl -sL https://github.com/nchapman/tacet-radio/releases/latest/download/catalog.json
 ```
+
+Every URL is probed once at generation time (bounded GET, ~64 KB sample);
+failures are dropped, so `urls` only contains streams seen responding. The
+probe also sniffs the sample and server headers for quality metadata:
+`bitrate` is always in kbps and `bitrate_source` says where it came from —
+`icy-br` (server-advertised), `stream-header` (codec header: ADTS bitrate,
+Vorbis nominal, MPEG frame), or `measured` (VBR Xing/Info average). HLS
+master playlists carry per-rendition advertised bandwidth in `renditions`
+(total, not audio-only); `.pls` wrappers are resolved one level deep and
+their targets appended as additional `streams` entries. Anything uncertain
+is left unset rather than guessed.
 
 Demoted entries and an explicit exclusion list (`[catalog] exclude` in
 `config.toml`) are omitted. Seasonal and novelty stations are kept —

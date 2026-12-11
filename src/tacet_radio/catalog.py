@@ -13,6 +13,31 @@ import unicodedata
 from typing import Any
 
 
+# Optional per-stream audio quality facts, projected only when known.
+_STREAM_META_FIELDS = (
+    "codec",
+    "profile",
+    "bitrate",
+    "bitrate_source",
+    "sample_rate",
+    "channels",
+    "renditions",
+)
+
+
+def _stream_entry(st: dict[str, Any]) -> dict[str, Any]:
+    entry = {
+        "url": st["url"],
+        "format": st["format"],
+        "content_type": st.get("content_type"),
+    }
+    for key in _STREAM_META_FIELDS:
+        value = st.get(key)
+        if value is not None:
+            entry[key] = value
+    return entry
+
+
 def _slug(name: str) -> str:
     key = unicodedata.normalize("NFKD", name.casefold())
     key = "".join(c for c in key if not unicodedata.combining(c))
@@ -59,20 +84,13 @@ def build_catalog(seeds: dict[str, Any], exclude: tuple[str, ...] = ()) -> dict[
                 # Verified-playable stream URLs (schema v1 had no probing;
                 # absent `streams` means unverified).
                 "urls": s["urls"],
-                "streams": [
-                    {
-                        "url": st["url"],
-                        "format": st["format"],
-                        "content_type": st.get("content_type"),
-                    }
-                    for st in s.get("streams", [])
-                ],
+                "streams": [_stream_entry(st) for st in s.get("streams", [])],
                 "radiobrowser": radiobrowser,
             }
         )
 
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "generated_at": seeds["generated_at"],
         "sources": [
             {k: src[k] for k in ("name", "repo", "license", "commit")}
