@@ -91,6 +91,21 @@ uv run tacet-radio --limit 20     # quick dev run
 uv run pytest
 ```
 
+## Credit
+
+This catalog exists because of two human-curated lists. Every station
+name, stream URL, homepage, and genre in it traces back to one of them;
+the specific commit each release was built from is recorded in
+`catalog.json` (`sources[]`) and `seeds.json`:
+
+- [mikepierce/internet-radio-streams](https://github.com/mikepierce/internet-radio-streams)
+  — unlicensed; facts (names, URLs) ingested with attribution
+- [deroverda/recommended-radio-streams](https://github.com/deroverda/recommended-radio-streams)
+  — CC0-1.0
+
+Upstream station identity, health, and metadata come from
+[radio-browser.info](https://www.radio-browser.info/).
+
 ## Etiquette & licensing
 
 This project follows the radio-browser API rules: DNS mirror discovery with
