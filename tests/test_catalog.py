@@ -50,11 +50,12 @@ UPSTREAM = {
 class TestBuildCatalog:
     def test_shape_and_upstream_projection(self):
         cat = build_catalog(seeds([station(upstream=UPSTREAM, artwork={"url": "https://art/x.png", "source": "homepage-og"})]))
-        assert cat["schema_version"] == 1
+        assert cat["schema_version"] == 2
         assert cat["station_count"] == 1
         s = cat["stations"][0]
         assert s["id"] == "kcrw"
         assert s["artwork"] == "https://art/x.png"
+        assert s["streams"] == []  # unprobed working file carries no stream metadata
         assert s["radiobrowser"] == {
             "stationuuid": "uuid-1",
             "codec": "AAC",
@@ -103,6 +104,22 @@ class TestBuildCatalog:
         cat = build_catalog(seeds([]))
         assert cat["sources"] == [
             {"name": "a/repo", "repo": "https://github.com/a/repo", "license": "CC0", "commit": "abc123"}
+        ]
+
+
+class TestStreamProjection:
+    def test_streams_projected_per_url(self):
+        s = station(
+            streams=[
+                {"url": "http://kcrw/stream", "format": "audio", "content_type": "audio/mpeg"},
+                {"url": "http://kcrw/hls", "format": "hls", "content_type": None},
+            ],
+            urls=["http://kcrw/stream", "http://kcrw/hls"],
+        )
+        cat = build_catalog(seeds([s]))
+        assert cat["stations"][0]["streams"] == [
+            {"url": "http://kcrw/stream", "format": "audio", "content_type": "audio/mpeg"},
+            {"url": "http://kcrw/hls", "format": "hls", "content_type": None},
         ]
 
 

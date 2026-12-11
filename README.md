@@ -10,6 +10,11 @@ for live metadata, health checks, and player click reporting. Stations
 that don't resolve upstream stay in the catalog as seed-only entries and
 play straight from their seed URLs.
 
+Every stream URL is **probed at generation time** with a bounded GET and
+classified (HLS / playlist wrapper / direct audio). URLs that fail to
+probe are dropped; stations with no surviving URL leave the catalog.
+Players never have to guess or probe at playback time.
+
 ## Pipeline
 
 1. **Download** — shallow-clone each curated source repo (commit recorded).
@@ -24,6 +29,11 @@ play straight from their seed URLs.
    clicks. Near-tied same-family candidates prefer higher bitrate.
 5. **Artwork** — homepage `og:image` / `twitter:image` / apple-touch-icon
    extraction is preferred; the upstream favicon is the fallback.
+6. **Probe** — each stream URL gets one bounded request per run (5s connect
+   / 8s read, 64 KB body cap, one retry). Format is sniffed from the body
+   first (`#EXTM3U`/`#EXT-X-` → HLS, `[playlist]` → wrapper, audio magic
+   bytes or `audio/*` header → direct), then the header. Failures are
+   dropped, not guessed. `--no-probe` ships unverified URLs.
 
 Outputs:
 
@@ -36,7 +46,7 @@ Outputs:
 
 ```jsonc
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "generated_at": "2026-01-01T00:00:00+00:00",
   "sources": [ { "name": "…", "repo": "…", "license": "…", "commit": "…" } ],
   "station_count": 515,
@@ -47,7 +57,14 @@ Outputs:
       "genre": "Eclectic",             // from seed curation; may be null
       "homepage": "https://…",         // may be null
       "artwork": "https://…/logo.png", // may be null
-      "urls": ["https://…/stream"],    // playable; first is primary
+      "urls": ["https://…/stream"],    // probe-verified; first is primary
+      "streams": [                     // per-URL probe results (schema v2)
+        {
+          "url": "https://…/stream",
+          "format": "audio",           // audio | hls | playlist | unknown
+          "content_type": "audio/mpeg"
+        }
+      ],
       "radiobrowser": {                // null when seed-only (still playable)
         "stationuuid": "…",            // for live lookup + click reporting
         "codec": "AAC", "bitrate": 256,

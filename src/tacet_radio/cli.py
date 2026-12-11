@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .catalog import build_catalog
 from .config import load_config
+from .probe import probe_stations
 from .radiobrowser import RadioBrowserClient
 from .seeds import build_seeds
 from .util import write_json_atomic
@@ -39,6 +40,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-artwork", action="store_true", help="skip homepage artwork fetching"
     )
+    parser.add_argument(
+        "--no-probe", action="store_true", help="skip stream probing; ship unverified URLs"
+    )
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
 
@@ -61,6 +65,17 @@ def main(argv: list[str] | None = None) -> int:
         cfg, client, resolve=not args.no_resolve, limit=args.limit, fetch_artwork=not args.no_artwork
     )
 
+    if not args.no_probe:
+        probe_stats = probe_stations(catalog["stations"])
+        catalog["stats"]["probe"] = probe_stats
+        catalog["stats"]["stations"] = len(catalog["stations"])
+        catalog["stats"]["demoted"] = sum(
+            1 for s in catalog["stations"] if s["demoted"]
+        )
+        # build_seeds wrote the file pre-probe; persist the probed state
+        # (stream metadata + dropped_urls provenance) as well.
+        write_json_atomic(cfg.output_dir / "seeds.json", catalog)
+
     integration = build_catalog(catalog, exclude=cfg.exclude)
     write_json_atomic(cfg.output_dir / "catalog.json", integration)
 
@@ -76,6 +91,12 @@ def main(argv: list[str] | None = None) -> int:
         if stats["resolve_errors"]:
             print(f"errors:      {stats['resolve_errors']} (kept; re-run to retry)")
     print(f"artwork:     {stats['with_artwork']}/{stats['stations']} stations {stats['artwork_sources']}")
+    if probe_stats := stats.get("probe"):
+        print(
+            f"probe:       {probe_stats['probed']} urls, "
+            f"{probe_stats['probed'] - probe_stats['dropped_urls']} survived, "
+            f"{probe_stats['dropped_urls']} dropped {probe_stats['formats']}"
+        )
     print(f"output:      {cfg.output_dir / 'seeds.json'} (working)")
     print(f"             {cfg.output_dir / 'catalog.json'} ({integration['station_count']} stations, integration)")
     return 0

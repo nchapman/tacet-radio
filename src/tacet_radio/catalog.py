@@ -56,13 +56,23 @@ def build_catalog(seeds: dict[str, Any], exclude: tuple[str, ...] = ()) -> dict[
                 "genre": s.get("genre"),
                 "homepage": s.get("homepage"),
                 "artwork": (s.get("artwork") or {}).get("url"),
+                # Verified-playable stream URLs (schema v1 had no probing;
+                # absent `streams` means unverified).
                 "urls": s["urls"],
+                "streams": [
+                    {
+                        "url": st["url"],
+                        "format": st["format"],
+                        "content_type": st.get("content_type"),
+                    }
+                    for st in s.get("streams", [])
+                ],
                 "radiobrowser": radiobrowser,
             }
         )
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "generated_at": seeds["generated_at"],
         "sources": [
             {k: src[k] for k in ("name", "repo", "license", "commit")}
