@@ -68,7 +68,8 @@ def detect_format(content_type: str | None, body: bytes, final_url: str) -> str:
         if b"#EXT-X-" in low or final_url.split("?")[0].endswith(".m3u8"):
             return FORMAT_HLS
         return FORMAT_PLAYLIST
-    if head.lower().startswith(b"[playlist]"):
+    # Plain M3U can start directly with a stream URL. Its MIME type overlaps HLS.
+    if head.lower().startswith((b"[playlist]", b"http://", b"https://")):
         return FORMAT_PLAYLIST
     # audio magic bytes (servers commonly send application/octet-stream)
     if head[:3] == b"ID3" or (len(head) > 1 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0):

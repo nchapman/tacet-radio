@@ -21,6 +21,11 @@ class TestDetectFormat:
         body = b"#EXTM3U\n#EXTINF:-1,Station\nhttp://real/stream.mp3\n"
         assert detect_format("audio/mpegurl", body, "http://x/wrapper.m3u") == "playlist"
 
+    def test_bassdrive_headerless_m3u_is_not_hls(self):
+        body = b"http://ice.bassdrive.net:80/stream\nhttp://stream.bassdrive.uk:8200\n"
+        url = "https://www.bassdrive.com/bassdrive.m3u"
+        assert detect_format("audio/x-mpegurl", body, url) == "playlist"
+
     def test_pls_wrapper(self):
         assert detect_format(None, b"[playlist]\nFile1=http://x/a\n", "http://x/p.pls") == "playlist"
 
