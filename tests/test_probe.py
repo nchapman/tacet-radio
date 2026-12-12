@@ -1,4 +1,8 @@
-import requests
+import shutil
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
 
 from tacet_radio import probe as P
 from tacet_radio.probe import detect_format, probe_stations, probe_url
@@ -49,69 +53,35 @@ class TestDetectFormat:
         assert detect_format(None, b"", "http://x/s") == "unknown"
 
 
-class FakeResp:
-    def __init__(self, body=b"", content_type="audio/mpeg", final_url="http://x/s", status=200, headers=None):
-        self._body = body
-        self.headers = {"Content-Type": content_type}
-        if headers:
-            self.headers.update(headers)
-        self.url = final_url
-        self.status = status
-
-    def raise_for_status(self):
-        if self.status >= 400:
-            raise requests.HTTPError(f"{self.status}")
-
-    def iter_content(self, chunk_size=None):
-        for i in range(0, len(self._body), 4096):
-            yield self._body[i : i + 4096]
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return False
-
-
-class FakeSession:
-    headers: dict = {}
-
-    def __init__(self, responses):
-        self.responses = list(responses)
-        self.calls = []
-
-    def get(self, url, **kwargs):
-        self.calls.append(url)
-        item = self.responses.pop(0)
-        if isinstance(item, Exception):
-            raise item
-        return item
+def response(body, content_type="audio/mpeg", final_url="http://x/s", headers=None):
+    return body, final_url, {"Content-Type": content_type, **(headers or {})}
 
 
 class TestProbeUrl:
     def test_success_returns_metadata(self):
         body = b"#EXTM3U\n#EXT-X-TARGETDURATION:6\n"
-        sess = FakeSession([FakeResp(body, "application/x-mpegurl", "http://x/live.m3u8")])
-        meta = probe_url("http://x/stream", session=sess)
+        fetch = Mock(side_effect=[response(body, "application/x-mpegurl", "http://x/live.m3u8")])
+        meta = probe_url("http://x/stream", fetch=fetch)
+        fetch.assert_called_once_with("http://x/stream", (5.0, 8.0), 65536, complete=False)
         assert meta == {
             "url": "http://x/stream",
             "format": "hls",
             "content_type": "application/x-mpegurl",
         }
 
-    def test_http_error_after_retry_returns_none(self):
-        sess = FakeSession([FakeResp(status=503), FakeResp(status=503)])
-        assert probe_url("http://x/s", session=sess) is None
-        assert len(sess.calls) == 2  # retried once
+    def test_failure_after_retry_returns_none(self):
+        fetch = Mock(side_effect=[None, None])
+        assert probe_url("http://x/s", fetch=fetch) is None
+        assert fetch.call_count == 2  # retried once
 
-    def test_connection_error_retries_then_succeeds(self):
-        sess = FakeSession([requests.ConnectionError("down"), FakeResp(b"ID3\x04")])
-        assert probe_url("http://x/s", session=sess)["format"] == "audio"
+    def test_failure_retries_then_succeeds(self):
+        fetch = Mock(side_effect=[None, response(b"ID3\x04")])
+        assert probe_url("http://x/s", fetch=fetch)["format"] == "audio"
 
     def test_unclassifiable_response_survives_as_unknown(self):
         # responded fine but html: kept, marked unknown (not a probe failure)
-        sess = FakeSession([FakeResp(b"<html>oops</html>", "text/html")])
-        meta = probe_url("http://x/s", session=sess)
+        fetch = Mock(side_effect=[response(b"<html>oops</html>", "text/html")])
+        meta = probe_url("http://x/s", fetch=fetch)
         assert meta["format"] == "unknown"
 
 
@@ -125,12 +95,12 @@ class TestProbeStations:
             station("Good", ["http://a/1", "http://b/2"]),
             station("Dead", ["http://c/3"]),
         ]
-        sess = FakeSession([
-            FakeResp(b"ID3\x04", "audio/mpeg", "http://a/1"),
-            FakeResp(status=404), FakeResp(status=404),  # http://b/2 fails twice
-            FakeResp(status=503), FakeResp(status=503),  # http://c/3 fails twice
+        fetch = Mock(side_effect=[
+            response(b"ID3\x04", "audio/mpeg", "http://a/1"),
+            None, None,  # http://b/2 fails twice
+            None, None,  # http://c/3 fails twice
         ])
-        stats = probe_stations(stations, workers=1, session=sess)
+        stats = probe_stations(stations, workers=1, fetch=fetch)
         assert [s["name"] for s in stations] == ["Good"]  # Dead dropped
         assert stations[0]["urls"] == ["http://a/1"]
         assert stations[0]["streams"][0]["format"] == "audio"
@@ -141,184 +111,19 @@ class TestProbeStations:
             "formats": {"audio": 1},
             "targets_probed": 0,
             "targets_added": 0,
+            "hls_measured": 0,
         }
 
     def test_unknown_url_is_kept(self):
         stations = [station("Weird", ["http://x/w"])]
-        sess = FakeSession([FakeResp(b"<html>", "text/html", "http://x/w")])
-        stats = probe_stations(stations, workers=1, session=sess)
+        fetch = Mock(side_effect=[response(b"<html>", "text/html", "http://x/w")])
+        stats = probe_stations(stations, workers=1, fetch=fetch)
         assert len(stations) == 1
         assert stations[0]["streams"][0]["format"] == "unknown"
         assert stats["formats"] == {"unknown": 1}
 
 
-# --------------------------------------------------------------------------
-# Synthetic stream builders (byte-exact, so parser bugs surface as test
-# failures rather than silent misreads)
-# --------------------------------------------------------------------------
-
-
-def mp3_frame(bitrate_idx=9, srate_idx=0, channels=2, version=3, layer=1):
-    """MPEG audio frame header. Defaults: MPEG1 Layer III, 128 kbps, 44.1 kHz."""
-    b1 = 0xE0 | (version << 3) | (layer << 1) | 1
-    b2 = (bitrate_idx << 4) | (srate_idx << 2)
-    b3 = 0xC0 if channels == 1 else 0x00
-    return bytes([0xFF, b1, b2, b3])
-
-
-def adts_frame(profile=1, srate_idx=3, channels=2, frame_len=543, mpeg4=True):
-    """ADTS AAC header per spec. Defaults: AAC-LC, 48 kHz, stereo.
-
-    b1 top nibble is sync continuation (always 1), then ID, layer(00),
-    protection. channel_configuration straddles b2[0] and b3[7:6]; the
-    trailing bits are frame_length and the 0x7FF VBR buffer marker.
-    """
-    b1 = 0xF0 | (0 if mpeg4 else 0x08) | 1
-    b2 = (profile << 6) | (srate_idx << 2) | ((channels >> 2) & 1)
-    b3 = ((channels & 3) << 6) | ((frame_len >> 11) & 0x03)
-    b4 = (frame_len >> 3) & 0xFF
-    b5 = ((frame_len & 7) << 5) | 0x1F
-    b6 = 0xFF
-    return bytes([0xFF, b1, b2, b3, b4, b5, b6])
-
-
-def ogg_page(payload, bos=False):
-    """Single-packet Ogg page (payload <= 255 bytes)."""
-    assert len(payload) <= 255
-    header = (
-        b"OggS" + b"\x00" + bytes([0x02 if bos else 0x00])
-        + b"\x00" * 16  # granule, serial, pageno, crc
-        + bytes([1, len(payload)])  # segment count + segment table
-    )
-    return header + payload
-
-
-def flac_body(srate=44100, channels=2, bps=16):
-    """Native FLAC with a STREAMINFO block."""
-    b12 = ((srate & 0xF) << 4) | (((channels - 1) & 7) << 1)
-    info = (
-        b"\x00" * 10
-        + bytes([(srate >> 12) & 0xFF, (srate >> 4) & 0xFF, b12, ((bps - 1) & 0xF) << 4])
-        + b"\x00" * 4
-        + b"\x00" * 16  # total samples + md5
-    )
-    return b"fLaC" + bytes([0]) + len(info).to_bytes(3, "big") + info
-
-
-class TestAnalyzeAudio:
-    def test_mp3_cbr_frame(self):
-        body = mp3_frame() + b"\x00" * 32
-        assert P.analyze_audio(body) == {
-            "codec": "mp3",
-            "bitrate": 128,
-            "bitrate_source": "stream-header",
-            "sample_rate": 44100,
-            "channels": 2,
-        }
-
-    def test_mp3_mono(self):
-        body = mp3_frame(channels=1) + b"\x00" * 32
-        assert P.analyze_audio(body)["channels"] == 1
-
-    def test_mp3_mpeg2_22k(self):
-        # MPEG2 (version bits 10), Layer III index 4 -> 32 kbps, 22050 Hz
-        body = mp3_frame(bitrate_idx=4, srate_idx=0, version=2) + b"\x00" * 32
-        info = P.analyze_audio(body)
-        assert info["bitrate"] == 32
-        assert info["sample_rate"] == 22050
-
-    def test_id3_prefix_skipped(self):
-        body = b"ID3\x04\x00\x00\x00\x00\x00\x00\x10\x00" + mp3_frame() + b"\x00" * 32
-        assert P.analyze_audio(body)["codec"] == "mp3"
-
-    def test_xing_header_gives_measured_average(self):
-        # 1000 frames x 1152 samples @ 44.1 kHz carrying 418000 bytes = 128 kbps
-        body = (
-            mp3_frame()
-            + b"\x00" * 32
-            + b"Xing"
-            + (3).to_bytes(4, "big")  # flags: frames + bytes present
-            + (1000).to_bytes(4, "big")
-            + (418000).to_bytes(4, "big")
-            + b"\x00" * 32
-        )
-        info = P.analyze_audio(body)
-        assert info["bitrate"] == 128
-        assert info["bitrate_source"] == "measured"
-        assert "_version" not in info and "_layer" not in info
-
-    def test_adts_aac_lc(self):
-        body = adts_frame() + b"\x00" * 64
-        assert P.analyze_audio(body) == {
-            "codec": "aac",
-            "profile": "AAC-LC",
-            "sample_rate": 48000,
-            "channels": 2,
-        }
-
-    def test_real_france_info_adts_header(self):
-        # Captured from icecast.radiofrance.fr/franceinfo-hifi.aac (icy-br: 192).
-        # Expectations hardcoded from the station's published format (AAC-LC,
-        # 48 kHz, stereo), not derived from the builder under test.
-        header = bytes.fromhex("fff14c8043fffc")
-        assert P.analyze_audio(header + b"\x00" * 64) == {
-            "codec": "aac",
-            "profile": "AAC-LC",
-            "sample_rate": 48000,
-            "channels": 2,
-        }
-
-    def test_adts_mpeg2_variant_detected(self):
-        body = adts_frame(mpeg4=False) + b"\x00" * 64
-        assert P.analyze_audio(body)["codec"] == "aac"
-
-    def test_adts_carries_no_bitrate(self):
-        # ADTS has no bitrate field; leaving it unset is the honest result
-        body = adts_frame() + b"\x00" * 64
-        assert "bitrate" not in P.analyze_audio(body)
-
-    def test_adts_mono(self):
-        body = adts_frame(channels=1) + b"\x00" * 64
-        assert P.analyze_audio(body)["channels"] == 1
-
-    def test_ogg_opus_head(self):
-        body = ogg_page(b"OpusHead" + bytes([1, 2]) + b"\x00" * 10, bos=True)
-        assert P.analyze_audio(body) == {"codec": "opus", "channels": 2}
-
-    def test_ogg_vorbis_id_header(self):
-        packet = (
-            b"\x01vorbis"
-            + (0).to_bytes(4, "little")  # vorbis version
-            + bytes([2])  # channels
-            + (44100).to_bytes(4, "little")
-            + (0).to_bytes(4, "little")  # bitrate maximum
-            + (160000).to_bytes(4, "little")  # bitrate nominal
-            + b"\x00" * 20
-        )
-        assert P.analyze_audio(ogg_page(packet, bos=True)) == {
-            "codec": "vorbis",
-            "channels": 2,
-            "sample_rate": 44100,
-            "bitrate": 160,
-            "bitrate_source": "stream-header",
-        }
-
-    def test_ogg_flac(self):
-        body = ogg_page(flac_body(srate=48000, channels=2), bos=True)
-        info = P.analyze_audio(body)
-        assert info["codec"] == "flac"
-        assert info["sample_rate"] == 48000
-        assert info["channels"] == 2
-        assert "bitrate" not in info  # lossless: no advertised bitrate
-
-    def test_native_flac(self):
-        info = P.analyze_audio(flac_body(srate=96000, channels=1))
-        assert info == {"codec": "flac", "sample_rate": 96000, "channels": 1}
-
-    def test_garbage_and_empty(self):
-        assert P.analyze_audio(b"") == {}
-        assert P.analyze_audio(b"<html>gateway</html>") == {}
-        assert P.analyze_audio(b"\xff\x00" * 8) == {}  # sync bytes but invalid header
+MP3 = (Path(__file__).parent / "fixtures" / "mp3-44100.mp3").read_bytes()
 
 
 class TestHlsAndPlsParsing:
@@ -335,6 +140,11 @@ class TestHlsAndPlsParsing:
             {"bandwidth_kbps": 128, "codecs": "mp4a.40.2", "url": "https://x/live/lo.m3u8"},
             {"bandwidth_kbps": 320, "codecs": "mp4a.40.2", "url": "https://other.host/hi.m3u8"},
         ]
+
+    def test_malformed_variant_does_not_abort_probe(self):
+        body = b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=128000\nhttp://[bad\n"
+        meta = probe_url("http://x/master.m3u8", fetch=Mock(return_value=response(body)))
+        assert meta["format"] == "hls" and "renditions" not in meta
 
     def test_media_playlist_has_no_renditions(self):
         body = b"#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nseg1.ts\n"
@@ -357,25 +167,34 @@ class TestHlsAndPlsParsing:
 
 class TestProbeUrlMetadata:
     def test_icy_br_captured_when_no_audio_parsed(self):
-        sess = FakeSession([FakeResp(b"\x00" * 64, "audio/mpeg", headers={"icy-br": "192"})])
-        meta = P.probe_url("http://x/s", session=sess)
+        fetch = Mock(side_effect=[response(b"\x00" * 64, "audio/mpeg", headers={"icy-br": "192"})])
+        meta = P.probe_url("http://x/s", fetch=fetch)
         assert meta["bitrate"] == 192
         assert meta["bitrate_source"] == "icy-br"
 
-    def test_stream_header_overrides_icy_br(self):
-        # MPEG frame says 128 kbps even though the server claims 192
-        sess = FakeSession([FakeResp(mp3_frame() + b"\x00" * 32, "audio/mpeg",
-                                     headers={"icy-br": "192"})])
-        meta = P.probe_url("http://x/s", session=sess)
-        assert meta["bitrate"] == 128
-        assert meta["bitrate_source"] == "stream-header"
+    @pytest.mark.skipif(shutil.which("ffprobe") is None, reason="requires ffprobe")
+    @pytest.mark.parametrize(("header", "bitrate", "source"), [
+        (" 192 ", 192, "icy-br"),
+        ("", 64, "measured"),
+        ("0", 64, "measured"),
+        ("192 kbps", 64, "measured"),
+        ("999999", 64, "measured"),
+    ])
+    def test_direct_rate_prefers_valid_icy_br(self, header, bitrate, source):
+        # Last frame cut to 22 bytes: accounting for its full duration would give 52 kbps.
+        fetch = Mock(side_effect=[response(MP3[:1110], headers={"icy-br": header})])
+        meta = probe_url("http://x/s", fetch=fetch)
+        assert meta["codec"] == "mp3"
+        assert meta["sample_rate"] == 44100
+        assert meta["channels"] == 1
+        assert meta["bitrate"] == bitrate
+        assert meta["bitrate_source"] == source
 
-    def test_icy_br_survives_when_nothing_better_parsed(self):
-        sess = FakeSession([FakeResp(adts_frame() + b"\x00" * 64, "audio/aac",
-                                     headers={"icy-br": "192"})])
-        meta = P.probe_url("http://x/s", session=sess)
-        assert meta["bitrate"] == 192
-        assert meta["bitrate_source"] == "icy-br"
+    @pytest.mark.parametrize("body", [b"[playlist]", b"#EXTM3U", b"#EXTM3U\n#EXT-X-VERSION:3"])
+    def test_playlist_has_no_icy_rate(self, body):
+        fetch = Mock(side_effect=[response(body, headers={"icy-br": "192"})])
+        meta = probe_url("http://x/s", fetch=fetch)
+        assert "bitrate" not in meta and "bitrate_source" not in meta
 
     def test_bandwidth_kbps_guards(self):
         assert P._bandwidth_kbps("320000") == 320
@@ -390,8 +209,8 @@ class TestProbeUrlMetadata:
             b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=320000\n"
             b"hi.m3u8\n"
         )
-        sess = FakeSession([FakeResp(body, "application/x-mpegurl", "http://x/live.m3u8")])
-        meta = P.probe_url("http://x/live.m3u8", session=sess)
+        fetch = Mock(side_effect=[response(body, "application/x-mpegurl", "http://x/live.m3u8")])
+        meta = P.probe_url("http://x/live.m3u8", fetch=fetch)
         assert meta["format"] == "hls"
         assert meta["renditions"] == [
             {"bandwidth_kbps": 320, "codecs": None, "url": "http://x/hi.m3u8"}
@@ -399,31 +218,30 @@ class TestProbeUrlMetadata:
 
     def test_pls_wrapper_targets_attached(self):
         body = b"[playlist]\nFile1=http://a/one\nFile2=ftp://nope\n"
-        sess = FakeSession([FakeResp(body, "audio/x-scpls", "http://x/p.pls")])
-        meta = P.probe_url("http://x/p.pls", session=sess)
+        fetch = Mock(side_effect=[response(body, "audio/x-scpls", "http://x/p.pls")])
+        meta = P.probe_url("http://x/p.pls", fetch=fetch)
         assert meta["format"] == "playlist"
         assert meta["targets"] == ["http://a/one"]
 
     def test_no_targets_key_for_plain_wrapper(self):
         body = b"#EXTM3U\n#EXTINF:-1,Station\n"
-        sess = FakeSession([FakeResp(body, "audio/mpegurl", "http://x/w.m3u")])
-        assert "targets" not in P.probe_url("http://x/w.m3u", session=sess)
+        fetch = Mock(side_effect=[response(body, "audio/mpegurl", "http://x/w.m3u")])
+        assert "targets" not in P.probe_url("http://x/w.m3u", fetch=fetch)
 
 
 class TestWrapperTargetResolution:
     def test_targets_probed_and_appended(self):
         stations = [station("Wrapper", ["http://x/p.pls"])]
         pls = b"[playlist]\nFile1=http://a/one\nFile2=http://b/two\n"
-        sess = FakeSession([
-            FakeResp(pls, "audio/x-scpls", "http://x/p.pls"),
-            FakeResp(mp3_frame() + b"\x00" * 32, "audio/mpeg", "http://a/one"),
-            FakeResp(adts_frame() + b"\x00" * 64, "audio/aac", "http://b/two"),
+        fetch = Mock(side_effect=[
+            response(pls, "audio/x-scpls", "http://x/p.pls"),
+            response(MP3, "audio/mpeg", "http://a/one"),
+            response(MP3, "audio/mpeg", "http://b/two"),
         ])
-        stats = P.probe_stations(stations, workers=1, session=sess)
+        stats = P.probe_stations(stations, workers=1, fetch=fetch)
         s = stations[0]
         assert s["urls"] == ["http://x/p.pls", "http://a/one", "http://b/two"]
         assert [st["format"] for st in s["streams"]] == ["playlist", "audio", "audio"]
-        assert s["streams"][2]["codec"] == "aac"
         assert stats["targets_probed"] == 2
         assert stats["targets_added"] == 2
         assert stats["formats"] == {"playlist": 1, "audio": 2}
@@ -432,12 +250,12 @@ class TestWrapperTargetResolution:
     def test_duplicate_target_not_added_twice(self):
         stations = [station("Dup", ["http://x/p.pls", "http://a/one"])]
         pls = b"[playlist]\nFile1=http://a/one\n"
-        sess = FakeSession([
-            FakeResp(pls, "audio/x-scpls", "http://x/p.pls"),
-            FakeResp(mp3_frame() + b"\x00" * 32, "audio/mpeg", "http://a/one"),
-            FakeResp(mp3_frame() + b"\x00" * 32, "audio/mpeg", "http://a/one"),
+        fetch = Mock(side_effect=[
+            response(pls, "audio/x-scpls", "http://x/p.pls"),
+            response(MP3, "audio/mpeg", "http://a/one"),
+            response(MP3, "audio/mpeg", "http://a/one"),
         ])
-        stats = P.probe_stations(stations, workers=1, session=sess)
+        stats = P.probe_stations(stations, workers=1, fetch=fetch)
         assert stations[0]["urls"] == ["http://x/p.pls", "http://a/one"]
         assert stats["targets_added"] == 0
         assert stats["targets_probed"] == 1
@@ -445,47 +263,19 @@ class TestWrapperTargetResolution:
     def test_failing_target_just_not_added(self):
         stations = [station("HalfDead", ["http://x/p.pls"])]
         pls = b"[playlist]\nFile1=http://a/dead\nFile2=http://b/alive\n"
-        sess = FakeSession([
-            FakeResp(pls, "audio/x-scpls", "http://x/p.pls"),
-            FakeResp(status=404), FakeResp(status=404),
-            FakeResp(mp3_frame() + b"\x00" * 32, "audio/mpeg", "http://b/alive"),
+        fetch = Mock(side_effect=[
+            response(pls, "audio/x-scpls", "http://x/p.pls"),
+            None, None,
+            response(MP3, "audio/mpeg", "http://b/alive"),
         ])
-        stats = P.probe_stations(stations, workers=1, session=sess)
+        stats = P.probe_stations(stations, workers=1, fetch=fetch)
         assert stations[0]["urls"] == ["http://x/p.pls", "http://b/alive"]
         assert stats["targets_probed"] == 2
         assert stats["targets_added"] == 1
 
     def test_pls_with_leading_whitespace_still_yields_targets(self):
         body = b"\n  [playlist]\nFile1=http://a/one\n"
-        sess = FakeSession([FakeResp(body, "audio/x-scpls", "http://x/p.pls")])
-        meta = P.probe_url("http://x/p.pls", session=sess)
+        fetch = Mock(side_effect=[response(body, "audio/x-scpls", "http://x/p.pls")])
+        meta = P.probe_url("http://x/p.pls", fetch=fetch)
         assert meta["format"] == "playlist"
         assert meta["targets"] == ["http://a/one"]
-
-
-class TestAdtsFalsePositiveGuards:
-    def test_false_adts_inside_id3_tag_skipped(self):
-        # Real-world failure (arcaderadio/rpgamers): stray 0xFF bytes in ID3
-        # padding looked like ADTS AAC. The synchsafe tag size must be
-        # honored so the scan reaches the real MPEG frames.
-        fake = bytes.fromhex("ffe14c8043fffc")  # would parse as AAC-LC 48k stereo
-        tag_payload = fake + b"\x00" * (20 - len(fake))
-        size = len(tag_payload)
-        synchsafe = bytes([(size >> 21) & 0x7F, (size >> 14) & 0x7F,
-                           (size >> 7) & 0x7F, size & 0x7F])
-        body = b"ID3\x04\x00\x00" + synchsafe + tag_payload + mp3_frame() + b"\x00" * 32
-        info = P.analyze_audio(body)
-        assert info["codec"] == "mp3"
-        assert info["bitrate"] == 128
-
-    def test_adts_without_following_sync_rejected(self):
-        # frame_length points at a byte that is neither a frame sync nor an
-        # ID3 tag -> buried false positive, reject and find nothing
-        body = adts_frame(frame_len=10) + b"\x00" * 3 + b"\x01" * 8
-        assert P.analyze_audio(body) == {}
-
-    def test_adts_followed_by_metadata_tag_accepted(self):
-        # icecast icy-metaint interleaves ID3 tags between frames; the
-        # structural check must tolerate them
-        body = adts_frame(frame_len=10) + b"\x00" * 3 + b"ID3\x04\x00\x00" + b"\x00" * 8
-        assert P.analyze_audio(body)["codec"] == "aac"

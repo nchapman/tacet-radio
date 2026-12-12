@@ -29,8 +29,9 @@ Players never have to guess or probe at playback time.
    clicks. Near-tied same-family candidates prefer higher bitrate.
 5. **Artwork** — homepage `og:image` / `twitter:image` / apple-touch-icon
    extraction is preferred; the upstream favicon is the fallback.
-6. **Probe** — each stream URL gets one bounded request per run (5s connect
-   / 8s read, 64 KB body cap, one retry). Format is sniffed from the body
+6. **Probe** — check each stream URL with a bounded GET (5s connect,
+   8s read, 64 KiB cap, one retry). Open-ended audio normally needs only
+   32 KiB; slower streams can use a partial sample at the deadline. Format is sniffed from the body
    first (`#EXTM3U`/`#EXT-X-` → HLS, `[playlist]` → wrapper, audio magic
    bytes or `audio/*` header → direct), then the header. Failures are
    dropped, not guessed. `--no-probe` ships unverified URLs.
@@ -67,11 +68,17 @@ Outputs:
           "codec": "mp3",              // mp3 | aac | opus | vorbis | flac
           "profile": "AAC-LC",         // AAC profile when parsed
           "bitrate": 128,              // kbps
-          "bitrate_source": "icy-br",  // icy-br | stream-header | measured
+          "bitrate_source": "icy-br",  // icy-br | measured
           "sample_rate": 44100,        // Hz
           "channels": 2,
           "renditions": [              // HLS masters only: advertised variants
-            { "bandwidth_kbps": 320, "codecs": "mp4a.40.2", "url": "https://…/hi.m3u8" }
+            {
+              "bandwidth_kbps": 320,   // delivery bandwidth, not audio bitrate
+              "codecs": "mp4a.40.2",
+              "bitrate": 256,          // measured audio bitrate, when probed
+              "bitrate_source": "measured",
+              "url": "https://…/hi.m3u8"
+            }
           ]
         }
       ],
@@ -93,16 +100,25 @@ Fetch the latest release:
 curl -sL https://github.com/nchapman/tacet-radio/releases/latest/download/catalog.json
 ```
 
-Every URL is probed once at generation time (bounded GET, ~64 KB sample);
-failures are dropped, so `urls` only contains streams seen responding. The
-probe also sniffs the sample and server headers for quality metadata:
-`bitrate` is always in kbps and `bitrate_source` says where it came from —
-`icy-br` (server-advertised), `stream-header` (codec header: ADTS bitrate,
-Vorbis nominal, MPEG frame), or `measured` (VBR Xing/Info average). HLS
-master playlists carry per-rendition advertised bandwidth in `renditions`
-(total, not audio-only); `.pls` wrappers are resolved one level deep and
-their targets appended as additional `streams` entries. Anything uncertain
-is left unset rather than guessed.
+The generator runs `ffprobe` offline on a bounded direct-stream sample
+or up to two complete HLS segments (2 MB each). It reads codec, profile,
+sample rate, and channel count from the audio track when available.
+A failed metadata scan doesn't remove an otherwise responsive stream.
+`.pls` wrappers are resolved one level deep and their playable targets
+are appended to `streams`.
+
+`bitrate` is in kbps. Its `bitrate_source` distinguishes:
+
+- `icy-br`: the direct stream's server-advertised rate, used when available.
+- `measured`: total audio packet bits divided by total audio packet duration
+  as reported by FFprobe, rounded to the nearest kbps. This sample estimate
+  can vary with the program and may include codec framing such as ADTS headers.
+  Direct samples omit the last packet because it may be incomplete.
+
+HLS `renditions[].bandwidth_kbps` is advertised delivery bandwidth, never
+a substitute for audio bitrate. Ambiguous tracks, encrypted segments,
+byte ranges, and playlists requiring initialization segments are left
+unmeasured.
 
 Demoted entries and an explicit exclusion list (`[catalog] exclude` in
 `config.toml`) are omitted. Seasonal and novelty stations are kept —
@@ -110,6 +126,11 @@ listener choice, not editorial filtering. Players report plays via
 `/json/url/{stationuuid}` when `radiobrowser` is present.
 
 ## Usage
+
+Install FFmpeg (which supplies `ffprobe`) and put `ffprobe` on the catalog
+generator's `PATH` for audio metadata and bitrate measurements. Without it,
+URL checks, playlist parsing, and server-advertised rates still work.
+Players don't need FFmpeg to read the catalog.
 
 ```sh
 uv sync

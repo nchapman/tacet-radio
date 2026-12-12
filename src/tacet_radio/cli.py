@@ -92,10 +92,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"errors:      {stats['resolve_errors']} (kept; re-run to retry)")
     print(f"artwork:     {stats['with_artwork']}/{stats['stations']} stations {stats['artwork_sources']}")
     if probe_stats := stats.get("probe"):
+        hls = f", {probe_stats['hls_measured']} HLS audio measured" if probe_stats.get("hls_measured") else ""
         print(
             f"probe:       {probe_stats['probed']} urls, "
             f"{probe_stats['probed'] - probe_stats['dropped_urls']} survived, "
-            f"{probe_stats['dropped_urls']} dropped {probe_stats['formats']}"
+            f"{probe_stats['dropped_urls']} dropped {probe_stats['formats']}{hls}"
         )
     print(f"output:      {cfg.output_dir / 'seeds.json'} (working)")
     print(f"             {cfg.output_dir / 'catalog.json'} ({integration['station_count']} stations, integration)")
