@@ -686,8 +686,7 @@ covering the entire view. Order is site-diversified, not a random sample.
 `data/pipeline/0-32.json` holds a per-card audit under `rows` and a `catalog`
 preview with descriptions, source IDs and verified stream alternatives. End
 offsets are exclusive. Earlier experimental reports are not inputs. The first
-32 cards yielded 25 selection cases and 13 whole-card drafts (17 when
-verifying description text alone).
+32 cards yielded 25 selection cases. Writing and verification use no searches.
 
 The pipeline writes the display title, description, ordered `genres` and
 station `content_type` together from the same cited facts. The verifier sees
@@ -695,7 +694,24 @@ the complete proposal and original excerpts. Only approved cards reach the
 preview. `name` is the edited title, not the identity key. `music` includes
 DJs and music interviews; `mixed` indicates substantial additional nonmusic
 programming. This field is independent of each stream's MIME `content_type`.
-Zero to four distinct genre IDs are allowed; no match is better than a guess.
+Use one primary genre and optionally one distinct secondary genre. No match
+is better than a guess. Keep specific terms outside the list in descriptions.
+
+### Radio genre vocabulary
+
+`src/tacet_radio/radio-genres.json` pins 100 genres, their MusicBrainz IDs and
+net tag counts. Rebuild from the **Genres** section of [MusicBrainz popular
+tags](https://musicbrainz.org/tags) and the [official genre list](https://musicbrainz.org/genres)
+(snapshot 2026-12-13). Join by exact decoded name to both the official list
+and Tacet's genre IDs. Of 200 genre tags, 176 matched both. Exclude `comedy`
+(nonmusic for this catalog), sort by descending count then name and take 100.
+These are tag upvotes minus downvotes, not listener counts. Do not substitute
+`tacet-rec`'s `list_genres()` ranking: it counts tagged recordings in each
+bundle, with Spotify-derived genres as well as MusicBrainz tags. Only 55 of
+the full bundle's top 100 match the radio set. Keep MBIDs for provenance;
+station `genres` still contains the exact string IDs expected by Tacet.
+
+
 `src/tacet_radio/genres-0.8.4.json` is the unmodified `model/genre_ids.json`
 from Tacet's 0.8.4-mini bundle, byte-identical to lite and full (878 IDs,
 SHA-256 `1e431274d46e27fc26d036794df69b12de68abefc8cae17826c5f2b7a2082711`).

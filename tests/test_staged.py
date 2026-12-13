@@ -1,4 +1,6 @@
 import json
+from pathlib import Path
+from uuid import UUID
 
 import pytest
 import requests
@@ -17,8 +19,21 @@ CARD = {'title': 'Example Jazz', 'description': 'Local jazz from Montréal.',
         'genres': ['jazz'], 'content_type': 'music'}
 
 
+def test_radio_genres_are_ranked_musicbrainz_genres_supported_by_tacet():
+    package = Path(staged.__file__).parent
+    supported = json.loads((package / f'genres-{staged.GENRE_VERSION}.json').read_text())
+    ranked = json.loads((package / 'radio-genres.json').read_text())
+    assert len(ranked) == len(set(staged.GENRES)) == len({UUID(r['mbid']) for r in ranked}) == 100
+    assert ranked == sorted(ranked, key=lambda r: (-r['count'], r['genre']))
+    assert staged.GENRES == [r['genre'] for r in ranked]
+    assert set(staged.GENRES) <= set(supported)
+    assert staged.GENRES[:5] == ['rock', 'electronic', 'pop', 'jazz', 'hip hop']
+    assert 'comedy' not in staged.GENRES
+    assert staged.valid_card({**CARD, 'genres': ['jazz', 'soul']})
+
+
 @pytest.mark.parametrize('bad', [{'genres': ['jazz', 'jazz']}, {'genres': ['Jazz']}, {'genres': [None]},
-                                 {'genres': staged.GENRES[:5]}, {'title': ' '}, {'title': 'Jazz\nFM'},
+                                 {'genres': ['enka']}, {'genres': staged.GENRES[:3]}, {'title': ' '}, {'title': 'Jazz\nFM'},
                                  {'content_type': 'audio/mp3'}, {'featured': True}])
 def test_bad_card_field_holds_entire_draft(bad):
     row = {}
@@ -33,7 +48,9 @@ def test_writer_and_verifier_share_the_whole_card(genres):
     for stage in ('write', 'shorten'):
         request = staged.request_for(stage, row, cards=True)
         data = json.loads(request['messages'][1]['content'])
-        assert data['facts'] == [FACT] and 'jazz' in data['genre_ids']
+        assert data['facts'] == [FACT] and data['genre_ids'] == staged.GENRES
+        fields = request['response_format']['json_schema']['schema']['properties']
+        assert fields['genres']['items']['enum'] == staged.GENRES
         assert set(request['response_format']['json_schema']['schema']['required']) == set(card)
     assert staged.advance('write', row, card, cards=True) == 'verify'
     check = staged.request_for('verify', row, cards=True)

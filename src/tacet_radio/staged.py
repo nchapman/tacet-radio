@@ -57,8 +57,9 @@ SCHEMAS = {
 
 
 GENRE_VERSION = '0.8.4'
-GENRES = json.loads(Path(__file__).with_name(f'genres-{GENRE_VERSION}.json').read_text())
-CARD_SCHEMA = schema(title=STRING, description=STRING, genres={'type': 'array', 'items': STRING},
+GENRES = [g['genre'] for g in json.loads(Path(__file__).with_name('radio-genres.json').read_text())]
+CARD_SCHEMA = schema(title=STRING, description=STRING,
+                     genres={'type': 'array', 'items': {'type': 'string', 'enum': GENRES}},
                      content_type={'type': 'string', 'enum': ['music', 'mixed']})
 CARD_PROMPT = '''Edit one coherent radio card from the supplied feed identity and cited facts.
 Title: clean the supplied name for display, preserving language, brand, channel, region and
@@ -67,10 +68,11 @@ Description: one or two short natural English sentences, aim for 130 characters,
 Lead with what listeners hear. Give a specific ongoing musical detail. No generic filler, praise,
 technical claims, transient tracks, episode numbers or sales copy. No need to repeat the title.
 Return an empty description if no durable musical distinction is supported.
-Genres: choose zero to four exact IDs from genre_ids in order of importance. Tag only recurring
-music supported by these facts, not every influence, a guest, one show or a single track. Prefer
-a supported broader style if a subgenre is unavailable; [] beats a misleading label. Do not infer
-music from station name, nationality, era or language. No duplicates.
+Genres: choose one primary genre from genre_ids for the feed's recurring music. Add a second
+only for a distinct, equally well-supported part of the programming. Do not pair a subgenre with
+its parent. Do not tag guests, one show or a single track. Use a supported broader genre if the
+exact style is absent, keeping distinctive terms in the description. Return [] if no label fits.
+Never infer music from station name, nationality, era or language. No duplicates.
 Content type: music includes DJs, interviews about music and live performance. Use mixed only
 for substantial recurring nonmusic programming in addition to music.'''
 CARD_CHECK = '''Verify the entire proposed radio card against the supplied feed and excerpts.
@@ -118,7 +120,7 @@ def valid_card(card: Row) -> bool:
             and nonempty(card['description']) and len(card['description']) <= 200
             and all(s.isprintable() and s == s.strip() for s in (card['title'], card['description']))
             and card['content_type'] in ('music', 'mixed')
-            and isinstance(genres, list) and len(genres) <= 4
+            and isinstance(genres, list) and len(genres) <= 2
             and all(isinstance(g, str) and g in GENRES for g in genres)
             and len(set(genres)) == len(genres))
 
