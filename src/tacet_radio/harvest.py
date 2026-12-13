@@ -153,15 +153,19 @@ class Head(HTMLParser):
             self.in_title = False
 
 
-def extract(body: bytes, headers: HTTPMessage, final: str) -> Row:
+def decode_html(body: bytes, headers: HTTPMessage) -> str:
     enc = headers.get_content_charset()
     if not enc:
         match = re.search(rb'<meta\s[^>]*?charset=[\s\'\"]*([\w-]+)', body[:4096], re.I)
         enc = match[1].decode('ascii').lower() if match else 'utf-8'
     if not re.fullmatch('utf-?8|iso-8859-[0-9]+|windows-125[0-8]|gbk|gb2312|big5|shift_jis|euc-kr', enc):
         enc = 'utf-8'
+    return body.decode(enc, 'replace')
+
+
+def extract(body: bytes, headers: HTTPMessage, final: str) -> Row:
     head = Head()
-    head.feed(body.decode(enc, 'replace'))
+    head.feed(decode_html(body, headers))
     fields = head.fields
     title = ' '.join(''.join(head.title).split())[:300]
     if title:

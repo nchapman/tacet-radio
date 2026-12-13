@@ -411,6 +411,67 @@ per supported draft on a separate stratified sample. Prioritize station-owned
 channel and schedule pages; retain the supporting excerpts alongside any
 automatically drafted claims. Keep this pilot separate from release decisions.
 
+## Paired automated description benchmark
+
+After `listening`, run these commands without `--live` to replay local caches.
+Live research makes public HTTP requests. Live enrichment sends station names,
+metadata and public page excerpts (which can include contact information) to
+OpenRouter and incurs charges. No catalog or playlist changes.
+
+```sh
+uv run python -m tacet_radio.research --live
+uv run --env-file .env python -m tacet_radio.enrich --live --budget 0.10
+```
+
+`research` takes 30 cards per metadata stratum by deterministic hash, excluding
+all cards containing an original pilot ID. This is a station-ID holdout, not a
+network holdout. It keeps missing sites in the denominator. It tries one listed
+homepage and at most one same-host programming/about link per card (256 KiB per
+response, first 4,000 characters of extracted text per page). `data/research.json`
+records provenance and failures. These are directory links, not verified owners.
+
+`enrich` compares metadata alone with metadata plus excerpts, using the same
+Gemini 2.5 Flash Lite prompt. No evidence means no request. Identical inputs
+share a completion. The budget stops **new** submissions after the reported
+threshold, not a hard cap; one request may overshoot. Fail closed on missing
+billing or corrupt evidence. Check billing before retrying an interrupted POST;
+completed calls replay from `.cache/enrich-v1/`. Preserve `.cache/research-v1/`
+for the same page snapshot. `data/enrichment.json` records both arms, quote
+sources, cache keys and reported costs. A `draft` only passed structural checks
+and verbatim quote matching against extracted text. It is not approved copy.
+
+### First run (listening snapshot at `6fe6b58`)
+
+90 cards, 33 reported countries; 128 distinct page attempts, 116 HTML responses.
+
+| Metadata | Metadata drafts | Expanded drafts | Expanded arm USD |
+| --- | ---: | ---: | ---: |
+| Absent | 0 | 10 | 0.001574 |
+| Reused | 30 | 26 | 0.005174 |
+| Unique | 29 | 25 | 0.004577 |
+
+51 passed both arms; 10 gained a draft, 8 lost one. Expanded: 15 without
+evidence, 7 unmatched quotes, 6 invalid outputs, 1 abstention. The two arms
+shared one request: 134 distinct completions cost $0.0142641. Weighting the
+expanded arm by the catalog strata above gives roughly $1.18 for inference
+alone at these rates and input lengths, not a cost per approved description.
+
+Spot check: all 10 expanded drafts with absent metadata plus the first five
+expanded drafts in hash order from each other stratum. Below are station ID
+prefixes after `rb-`, grouped by the main editorial issue. This is an exploratory
+read of the drafts and evidence, not a blind accuracy estimate.
+
+| Outcome | IDs and observations |
+| --- | --- |
+| Wrong or uncertain feed (6) | `d129e350` Radio BOB siblings; `f9ac3829` Vanavil network; `5d682126` pop-rock for Opera; `1ac86e8f` Latina 104 for Miss; `db5ae94d` KMOJ parent genres for HD2; `2c568bef` WCLG rock for WPDX country |
+| Insufficient citations or detail (5) | `f951a3fe` location/independence not in quotes; `450aef13` subgenres outside quotes; `3373b5cd` name only; `02fac92e` cited anniversaries do not establish composers; `b482479a` network name only |
+| Rewrite (3) | `60d3ae4c` venue recommendation; `96e3e43c` promotional repetition; `d4785f98` Spanish slogan instead of English description |
+| Useful starting material (6) | `962b764a` Manhattan country; `0d25895a` recently played examples; `e7c1fe5e` FG Classics house and French touch; `7997cf34` US rap artists; `01666630` Barakah’s Hindi program; `19f2577d` Starpoint’s UK Soul Chart |
+
+Do not scale this prompt as-is. First separate feed identification from writing,
+reject sibling/navigation evidence and test whether each claim follows from its
+citation. Compare on a fresh holdout before deciding whether to expand.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.
