@@ -89,14 +89,19 @@ def check_stream(url: str, fetch: Callable, ffprobe: str) -> Row:
         if not response:
             return None
         body, headers, final = response
-        kind = detect_format(headers.get('Content-Type'), body, final)
+        raw_type = headers.get('Content-Type') or ''
+        kind = detect_format(raw_type, body, final)
+        # Publish only the media type, never arbitrary header parameters.
+        content_type = raw_type.partition(';')[0].strip().lower()
+        if not re.fullmatch(r'[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}', content_type):
+            content_type = None
         if kind == 'playlist' and b'#EXT-X-' in body:
             kind = 'hls'  # Tags may follow a long preamble beyond the format sniffer.
         if not master and kind != 'hls':
             return None  # A master variant must itself be a media playlist.
         if kind not in ('playlist', 'hls'):
             if facts := scan(body):
-                return {'format': 'audio', **facts}
+                return {'format': 'audio', 'content_type': content_type, **facts}
             return None
         # Avoid following a URI cut off at the byte cap or a timed prefix.
         if len(body) >= SAMPLE_BYTES or (len(body) >= 4096 and not body.endswith((b'\n', b'\r'))):
@@ -115,7 +120,8 @@ def check_stream(url: str, fetch: Callable, ffprobe: str) -> Row:
                 except ValueError:
                     continue
                 if result := visit(child, wrapper=False):
-                    return {**result, 'format': 'playlist', 'target_format': result['format']}
+                    return {**result, 'format': 'playlist', 'content_type': content_type,
+                            'target_format': result['format'], 'target_content_type': result['content_type']}
         if kind != 'hls' or not body.startswith(b'#EXTM3U'):
             return None
         if b'#EXT-X-STREAM-INF' in body:
@@ -129,7 +135,12 @@ def check_stream(url: str, fetch: Callable, ffprobe: str) -> Row:
                 if variant.get('_audio_group'):
                     continue
                 if result := visit(variant['url'], wrapper=False, master=False):
-                    return result
+                    # Only this variant supplied verified audio. Keep its advertised
+                    # CODECS and delivery bandwidth distinct from the measured track.
+                    rendition = {**variant, **result}
+                    if not re.fullmatch(r'[A-Za-z0-9_.+-]+(?: *, *[A-Za-z0-9_.+-]+)*', variant['codecs'] or ''):
+                        rendition['codecs'] = None
+                    return {**result, 'content_type': content_type, 'renditions': [rendition]}
             return None
         init = b''
         if b'#EXT-X-MAP' in body:
@@ -157,7 +168,7 @@ def check_stream(url: str, fetch: Callable, ffprobe: str) -> Row:
         for _, segment in parse_media_playlist(body, final)[-2:]:
             response = get(segment, 2_000_000 if init else SEGMENT_BYTES)
             if response and (facts := scan(init + response[0], fragmented=bool(init))):
-                return {'format': 'hls', **facts}
+                return {'format': 'hls', 'content_type': content_type, **facts}
         return None
 
     facts = visit(url)

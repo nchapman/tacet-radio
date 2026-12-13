@@ -61,19 +61,20 @@ def normalize(body):
         return None
 
 
-def acquire(url, live):
+def acquire(url, live, *, retry_failed=False):
     record = CACHE / (sha256(url.encode()).hexdigest() + '.json')
     if record.exists():
         result = json.loads(record.read_text())
         if result.get('url') != url:
             raise ValueError(f'Artwork cache mismatch: {record}')
-        if result.get('status') != 'ok':
-            return result
-        key = result['sha256']
-        if len(key) != 64 or any(c not in '0123456789abcdef' for c in key):
-            raise ValueError(f'Invalid artwork digest: {record}')
-        asset = OUTPUT / f'{key}.png'
-        if asset.exists() and sha256(asset.read_bytes()).hexdigest() == key:
+        if result.get('status') == 'ok':
+            key = result['sha256']
+            if len(key) != 64 or any(c not in '0123456789abcdef' for c in key):
+                raise ValueError(f'Invalid artwork digest: {record}')
+            asset = OUTPUT / f'{key}.png'
+            if asset.exists() and sha256(asset.read_bytes()).hexdigest() == key:
+                return result
+        elif not (live and retry_failed and result.get('status') == 'unavailable'):
             return result
     if not live:
         raise ValueError(f'Missing or damaged artwork for {record}; run pipeline --live')
@@ -128,7 +129,7 @@ def pick(options, records):
     return max(choices)[2]
 
 
-def attach(catalog, rows, live):
+def attach(catalog, rows, live, *, retry_failed=False):
     if not catalog['stations']:
         return
     homepages = json.loads(Path('data/homepages.json').read_text())
@@ -141,7 +142,8 @@ def attach(catalog, rows, live):
     CACHE.mkdir(parents=True, exist_ok=True)
     OUTPUT.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(4) as pool:
-        records = dict(zip(urls, pool.map(lambda url: acquire(url, live), urls)))
+        downloads = pool.map(lambda url: acquire(url, live, retry_failed=retry_failed), urls)
+        records = dict(zip(urls, downloads))
     for station in catalog['stations']:
         key = station['id']
         group = options[key]

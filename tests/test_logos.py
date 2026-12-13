@@ -69,8 +69,29 @@ def test_preview_deduplicates_downloads_caches_failures_and_checks_assets(tmp_pa
     assert second['artwork'] is None and second['artwork_colors'] == []
     assert rows['b']['artwork']['sources']['favicon']['status'] == 'unavailable'
     assert rows['b']['artwork']['sources']['og_image']['status'] == 'ok'
-    logos.attach(catalog, rows, False)
+    logos.attach(catalog, rows, False, retry_failed=True)
+    logos.attach(catalog, rows, True)
     assert sorted(calls) == sorted([icon, banner, broken])
+    calls.clear()
+
+    def recovered(url, limit, *, page):
+        calls.append(url)
+        return png(Image.new('RGB', (128, 128), 'blue')), None, url
+
+    monkeypatch.setattr(logos, 'fetch', recovered)
+    logos.attach(catalog, rows, True, retry_failed=True)
+    logos.attach(catalog, rows, False)
+    assert calls == [broken]
+    assert second['artwork_colors'] == ['#0000FF']
     (data / 'pipeline' / first['artwork']).write_bytes(b'corrupt')
     with pytest.raises(ValueError, match='damaged artwork'):
         logos.attach(catalog, rows, False)
+
+
+def test_retry_failed_does_not_redownload_unsuitable_images(tmp_path, monkeypatch):
+    monkeypatch.setattr(logos, 'CACHE', tmp_path)
+    url = 'https://radio.example/invalid'
+    monkeypatch.setattr(logos, 'fetch', lambda *a, **kw: (b'<html>', None, url))
+    assert logos.acquire(url, True)['status'] == 'unsuitable'
+    monkeypatch.setattr(logos, 'fetch', lambda *a, **kw: pytest.fail('unexpected retry'))
+    assert logos.acquire(url, True, retry_failed=True)['status'] == 'unsuitable'

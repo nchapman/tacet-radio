@@ -1,4 +1,4 @@
-"""Assemble offline pipeline batches into a curated, unpublished catalog and listening queue."""
+"""Assemble offline pipeline batches into a curated, unpublished catalog and listening queues."""
 import argparse
 from collections import Counter, defaultdict
 from hashlib import sha256
@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import tomllib
 
+from . import checkpoints
 from .editorial import digest
 from .listening import listening_order, playlist
 from .pipeline import preview
@@ -77,6 +78,39 @@ def comparisons(stations, banks):
     return matches
 
 
+# Heuristics for human review only. The genre vocabulary is flat, not a taxonomy.
+GENRE_CHILDREN = {
+    'classical': {'baroque', 'orchestral', 'symphony', 'concerto', 'opera'},
+    'electronic': {'house', 'techno', 'trance', 'dubstep', 'drum and bass', 'electronica'},
+    'jazz': {'bebop', 'hard bop', 'post-bop', 'jazz fusion'},
+    'hip hop': {'boom bap', 'gangsta rap'},
+}
+CAVEAT = re.compile(
+    r'(?<!no )\b(caveats?|concerns?|questionable|unclear|uncertain|weakly supported|minor note|'
+    r'not (?:clearly |fully |directly |explicitly |well )?(?:supported|established|substantiated)|'
+    r'partially supported|unsupported)\b', re.I)
+ROUTINE_SAMPLE = 3
+
+
+def genre_review(station, run):
+    genres = station['genres']
+    pairs = [[parent, child] for parent in genres for child in genres
+             if child.endswith((' ' + parent, '-' + parent)) or child in GENRE_CHILDREN.get(parent, ())]
+    verifier = run.get('verdict') or ''
+    caveat = bool(CAVEAT.search(verifier))
+    if pairs or caveat:
+        return {'id': station['id'], 'name': station['name'], 'genres': genres,
+                'redundancies': pairs, 'verifier_caveat': caveat, 'verifier': verifier}
+
+
+def near_miss(key, name, row):
+    selection = row.get('selection', {})
+    run = row.get('description_run', {})
+    return {'id': key, 'name': name, 'status': row['status'],
+            'selection': selection.get('verdict', row['status']), 'selection_reason': selection.get('reason'),
+            'attribution': run.get('attribution'), 'verifier': run.get('verdict')}
+
+
 def validate_station(station, row, view, root):
     key = station['id']
     draft = row['description_run']
@@ -103,6 +137,7 @@ def assemble(batches, view, decisions, identities, banks, *, partial=False, root
     order = listening_order(view)
     snapshot = digest(view)
     stations, status = [], Counter()
+    cases, unresolved, routine, flags = [], [], [], []
     offset = 0
     for batch in batches:
         rows, catalog = batch['rows'], batch['catalog']
@@ -118,6 +153,19 @@ def assemble(batches, view, decisions, identities, banks, *, partial=False, root
         for station in catalog['stations']:
             validate_station(station, rows[station['id']], view, root)
             stations.append(station)
+            flag = genre_review(station, rows[station['id']]['description_run'])
+            if flag:
+                flags.append(flag)
+        for key in keys:
+            if rows[key]['status'] == 'draft':
+                continue
+            item = near_miss(key, view[key]['name'], rows[key])
+            if item['selection'] == 'case':
+                cases.append(item)
+            elif item['selection'] == 'routine':
+                routine.append(item)
+            else:
+                unresolved.append(item)
         status.update(r['status'] for r in rows.values())
         offset += len(rows)
     if not offset or (offset != len(order) and not partial):
@@ -125,7 +173,10 @@ def assemble(batches, view, decisions, identities, banks, *, partial=False, root
     catalog = curate(stations, decisions, identities)
     catalog['complete'] = offset == len(order)
     matches = comparisons(catalog['stations'], banks)
+    # Sample across the entire prefix, independent of batch boundaries and listening rank.
+    routine.sort(key=lambda item: digest(item['id']))
     audit = {'snapshot': snapshot, 'processed': offset, 'total': len(order), 'status': status,
+             'near_misses': cases + unresolved + routine[:ROUTINE_SAMPLE], 'genre_review': flags,
              'holds': decisions.get('holds', {}), 'comparisons': matches}
     return catalog, audit
 
@@ -138,23 +189,34 @@ def main():
     catalog, audit, view = load(args.batches, args.partial)
     picks = list(dict.fromkeys(k for group in audit['comparisons'] for k in group['stations']))
     listening = playlist(view, picks)
+    misses = playlist(view, [item['id'] for item in audit['near_misses']])
     write_json_atomic(ROOT / 'catalog-preview.json', catalog)
     write_json_atomic(ROOT / 'curation.json', audit)
     (ROOT / 'comparisons.m3u8').write_text(listening, encoding='utf-8')
+    (ROOT / 'near-misses.m3u8').write_text(misses, encoding='utf-8')
     print(f"{audit['processed']}/{audit['total']} processed; {catalog['station_count']} stations; "
-          f"{len(audit['comparisons'])} comparison groups; {len(picks)} auditions")
+          f"{len(audit['comparisons'])} comparison groups; {len(picks)} comparison auditions; "
+          f"{len(audit['near_misses'])} near misses; {len(audit['genre_review'])} genre flags")
 
 
 def load(batches, partial):
     paths = batches or sorted((p for p in ROOT.glob('*.json') if re.fullmatch(r'\d+-\d+', p.stem)),
                                    key=lambda p: int(p.stem.split('-')[0]))
+    frozen = checkpoints.fingerprint()
     view = json.loads(Path('data/listening.json').read_text())
     decisions = tomllib.loads(Path('editorial/catalog.toml').read_text())
     identities = tomllib.loads(Path('editorial/stations.toml').read_text())['stations']
     channels = json.loads(Path('data/banks.json').read_text())['channels']
     banks = {member: key for key, channel in channels.items() for member in channel['members']}
-    catalog, audit = assemble((json.loads(p.read_text()) for p in paths), view, decisions, identities,
-                              banks, partial=partial)
+
+    def matching_batches():
+        for path in paths:
+            batch = json.loads(path.read_text())
+            if batch.get('inputs') != frozen:
+                raise ValueError(f'Stale input snapshot: {path}; replay pipeline against frozen inputs')
+            yield batch
+
+    catalog, audit = assemble(matching_batches(), view, decisions, identities, banks, partial=partial)
     return catalog, audit, view
 
 

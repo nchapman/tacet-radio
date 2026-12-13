@@ -46,6 +46,17 @@ def test_expired_and_future_checks_fail_closed(sample, offset):
         release.build(*sample, NOW + offset)
 
 
+def test_hls_variant_session_is_not_distributed(sample):
+    master = sample[1]['a']['checks'][0]
+    master.update(format='hls', codec='aac', renditions=[{'url': 'https://cdn.example/one?session=private',
+                                                          'codecs': 'mp4a.40.2', 'bandwidth_kbps': 256}])
+    catalog, _, _ = release.build(*sample, NOW)
+    stream = catalog['stations'][0]['streams'][0]
+    assert stream['url'] == master['url']
+    assert stream['renditions'] == [{'codecs': 'mp4a.40.2', 'bandwidth_kbps': 256}]
+    assert 'private' not in json.dumps(catalog)
+
+
 def test_mismatched_check_does_not_substitute_unlisted_audio(sample):
     sample[1]['a']['checks'][0]['url'] = 'https://elsewhere.example'
     with pytest.raises(ValueError, match='mismatch'):
@@ -79,3 +90,151 @@ def test_local_bundle_is_complete_or_absent_and_never_overwritten(sample, tmp_pa
     assert json.loads((target / 'collections.json').read_text()) == collections
     with pytest.raises(ValueError, match='new output'):
         release.stage(target, catalog, collections, tmp_path)
+
+
+def test_public_ids_remap_ordered_picks_without_rewriting_sources(sample):
+    preview, checks, registry = sample
+    key = 'rb-12345678-1111-2222-3333-aabbccddeeff'
+    public = 'tacet-' + key[3:]
+    preview['stations'][1].update(id=key, source_ids=[key])
+    checks[key] = checks.pop('b')
+    checks[key]['checks'][0]['verified'] = True
+    registry[key] = {'listings': {}}
+    preview['featured'] = [key, 'a']
+    preview['collections'][0]['station_ids'].append(key)
+    catalog, collections, _ = release.build(*sample, NOW)
+    assert catalog['featured'] == [public, 'a']
+    assert collections['collections'][0]['station_ids'] == ['a', public]
+    station = catalog['stations'][1]
+    assert station['featured'] and station['id'] == public and station['source_ids'] == [key]
+    assert preview['collections'][0]['station_ids'] == ['a', key]
+
+
+def test_each_stream_gets_only_its_exact_nonheld_claims(sample):
+    preview, checks, registry = sample
+    station = preview['stations'][0]
+    original = station['urls'][0]
+    resolved, bad = original + '?hi', original + '?bad'
+    station['urls'] += [resolved, bad]
+    checks['a']['checks'] += [check(resolved, 'flac'), check(bad, verified=False)]
+    listings = registry['a']['listings']
+    listings['uid'].update(url=original, url_resolved=resolved, codec='AAC')
+    listings['held'].update(url=resolved)
+    station['source_ids'].append('alt')
+    registry['alt'] = {'listings': {
+        'other': {**listings['uid'], 'url': bad},
+        'unmatched': {**listings['uid'], 'url': original + '/', 'url_resolved': bad}}}
+    catalog, _, _ = release.build(*sample, NOW)
+    row = catalog['stations'][0]
+    assert [s['stationuuids'] for s in row['streams']] == [['uid', 'other'], ['uid']]
+    assert row['streams'][0]['codec'] == 'flac'
+    first, second, third = row['radiobrowser']
+    assert (first['url'], first['url_resolved'], first['codec']) == (original, resolved, 'AAC')
+    assert second['source_id'] == 'alt' and second['url'] is None and second['url_resolved'] == resolved
+    assert third['stationuuid'] == 'unmatched' and third['url'] is third['url_resolved'] is None
+    assert bad not in json.dumps(catalog)
+
+
+def test_repeatable_archive_matches_directory_and_does_not_replace_existing_file(sample, tmp_path):
+    from zipfile import ZipFile
+
+    logo = f'artwork/{sha256(b"image").hexdigest()}.png'
+    (tmp_path / 'artwork').mkdir()
+    (tmp_path / logo).write_bytes(b'image')
+    sample[0]['stations'][0]['artwork'] = logo
+    for i in range(2):
+        catalog, collections, _ = release.build(*sample, NOW + timedelta(hours=i))
+        out = tmp_path / str(i)
+        archive = release.stage(out, catalog, collections, tmp_path)
+        assert archive == tmp_path / f'{i}.v1.zip'
+        with ZipFile(archive) as z:
+            assert sorted(z.namelist()) == [logo, 'catalog.json', 'collections.json']
+            for name in z.namelist():
+                assert z.read(name) == (out / name).read_bytes()
+    assert archive.read_bytes() == (tmp_path / '0.v1.zip').read_bytes()
+    (tmp_path / '2.v1.zip').write_bytes(b'existing')
+    with pytest.raises(ValueError, match='new output'):
+        release.stage(tmp_path / '2', catalog, collections, tmp_path)
+    assert (tmp_path / '2.v1.zip').read_bytes() == b'existing' and not (tmp_path / '2').exists()
+
+
+@pytest.mark.parametrize('fault', ['size', 'path', 'collection', 'featured', 'uuid', 'url', 'duplicate'])
+def test_invalid_bundle_leaves_neither_output(fault, sample, tmp_path, monkeypatch):
+    catalog, collections, _ = release.build(*sample, NOW)
+    row = catalog['stations'][0]
+    if fault == 'size':
+        monkeypatch.setattr(release, 'MAX_BUNDLE_BYTES', 100)
+    elif fault == 'path':
+        row['artwork'] = '../outside.png'
+    elif fault == 'collection':
+        collections['collections'][0]['station_ids'] = ['missing']
+    elif fault == 'featured':
+        row['featured'] = True
+    elif fault == 'uuid':
+        row['streams'][0]['stationuuids'] = ['unknown']
+    elif fault == 'url':
+        row['radiobrowser'][0]['url'] = 'https://unverified.example/'
+    else:
+        catalog['stations'].append(row)
+        catalog['station_count'] += 1
+    with pytest.raises(ValueError):
+        release.stage(tmp_path / 'out', catalog, collections, tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize('fault, message', [('json', 'Oversized document'), ('link', 'regular artwork'),
+                                            ('empty', 'oversized artwork'), ('large', 'oversized artwork')])
+def test_bundle_rejects_invalid_files(sample, tmp_path, monkeypatch, fault, message):
+    catalog, collections, _ = release.build(*sample, NOW)
+    body = b'' if fault == 'empty' else b'image'
+    logo = f'artwork/{sha256(body).hexdigest()}.png'
+    catalog['stations'][0]['artwork'] = logo
+    path = tmp_path / logo
+    path.parent.mkdir()
+    if fault == 'link':
+        target = tmp_path / 'other.png'
+        target.write_bytes(body)
+        path.symlink_to(target)
+    else:
+        path.write_bytes(body)
+    if fault == 'json':
+        monkeypatch.setattr(release, 'MAX_JSON_BYTES', 1)
+    if fault == 'large':
+        monkeypatch.setattr(release, 'MAX_ARTWORK_BYTES', 1)
+    with pytest.raises(ValueError, match=message):
+        release.stage(tmp_path / 'out', catalog, collections, tmp_path)
+    assert not list(tmp_path.glob('out*'))
+
+
+def test_verified_wrapper_keeps_mime_and_measured_hls_variant(sample):
+    evidence = sample[1]['a']['checks'][0]
+    evidence.update(format='playlist', content_type='audio/x-scpls', target_format='hls',
+                    target_content_type='application/vnd.apple.mpegurl',
+                    renditions=[{'url': 'https://a.example/audio.m3u8', 'bandwidth_kbps': 256}])
+    catalog, _, _ = release.build(*sample, NOW)
+    stream, = catalog['stations'][0]['streams']
+    assert stream['stationuuids'] == []
+    assert stream['renditions'] == [{'bandwidth_kbps': 256}]
+    for field in ('content_type', 'target_format', 'target_content_type'):
+        assert stream[field] == evidence[field]
+
+
+def test_explicit_id_cannot_alias_a_remapped_source(sample):
+    preview, checks, registry = sample
+    for row, key in zip(preview['stations'], ['rb-abc', 'tacet-abc']):
+        checks[key] = checks.pop(row['id'])
+        checks[key]['checks'][0]['verified'] = True
+        registry[key] = {'listings': {}}
+        row.update(id=key, source_ids=[key])
+    preview['collections'] = []
+    with pytest.raises(ValueError, match='duplicate station ID'):
+        release.build(*sample, NOW)
+
+
+def test_archive_limit_includes_zip_overhead(sample, tmp_path, monkeypatch):
+    catalog, collections, _ = release.build(*sample, NOW)
+    size = sum(len(content) for _, content in release.files(catalog, collections, tmp_path))
+    monkeypatch.setattr(release, 'MAX_BUNDLE_BYTES', size)
+    with pytest.raises(ValueError, match='Oversized bundle archive'):
+        release.stage(tmp_path / 'out', catalog, collections, tmp_path)
+    assert not list(tmp_path.iterdir())

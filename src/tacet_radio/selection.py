@@ -12,6 +12,7 @@ from pathlib import Path
 from .editorial import digest
 from .enrich import completion, reported_cost
 from .intake import Row
+from .quotes import match_quote
 from .staged import MODEL, RULES, STRING, decode, nonempty, schema
 from .util import write_json_atomic
 
@@ -111,7 +112,7 @@ def assess(output: Row, sources: list[Row], original: int, sites: Row) -> Row:
         if type(index) is not int or not 0 <= index < len(sources) or not nonempty(text):
             return invalid
         source = sources[index]
-        if len(text.strip()) < 5 or text not in source['text']:
+        if match_quote(text, sources, [index]) is None:
             return {'verdict': 'unmatched'}
         origin = 'original' if index < original else 'same_site' if sites[source['url']] else 'off_site'
         citations.append({'index': index, 'url': source['url'], 'origin': origin, 'quote': text})

@@ -9,6 +9,7 @@ from uuid import UUID
 import pytest
 
 from tacet_radio import harvest, verify
+from tacet_radio.catalog import _stream_entry
 from tacet_radio.registry import candidates
 from tacet_radio.triage import triage
 
@@ -144,7 +145,7 @@ def test_offline_cache_miss_fails_closed(tmp_path, monkeypatch):
 def test_wrapper_redirect_hls_uses_bounded_local_segment_not_advertised_rate(wrapper):
     responses = {
         BASE: (wrapper, BASE),
-        BASE + 'master': (b'#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=555000\nhi.m3u8', BASE + 'cdn/master'),
+        BASE + 'master': (b'#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=555000,CODECS="https://bad.example/"\nhi.m3u8', BASE + 'cdn/master'),
         BASE + 'cdn/hi.m3u8': (b'#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:2,\nseg.ts', BASE + 'cdn/hi.m3u8'),
         BASE + 'cdn/seg.ts': ((FIXTURES / 'aac-lc-44100.ts').read_bytes(), BASE + 'cdn/seg.ts'),
     }
@@ -152,13 +153,17 @@ def test_wrapper_redirect_hls_uses_bounded_local_segment_not_advertised_rate(wra
     def fetch(url, limit):
         body, final = responses.pop(url)
         assert limit == (verify.SEGMENT_BYTES if url.endswith('.ts') else verify.SAMPLE_BYTES)
-        return body[:limit], {}, final
+        types = {BASE: 'not a type', BASE + 'master': 'application/vnd.apple.mpegurl'}
+        return body[:limit], {'Content-Type': types.get(url, 'application/octet-stream')}, final
 
     check = verify.check_stream(BASE, fetch, FFPROBE)
     assert not responses
     assert check['format'] == 'playlist' and check['target_format'] == 'hls'
     assert check['codec'] == 'aac' and check['bitrate_source'] == 'measured'
     assert 0 < check['bitrate'] < 555
+    entry = _stream_entry(check)
+    assert entry['content_type'] is None and entry['target_content_type'] == 'application/vnd.apple.mpegurl'
+    assert entry['target_format'] == 'hls' and entry['renditions'][0]['codecs'] is None
 
 
 @pytest.mark.parametrize('body', [
@@ -209,3 +214,49 @@ def test_failed_hls_variants_share_one_request_budget():
     assert not verify.check_stream(BASE, fetch, 'unused')['verified']
     assert calls[2] == BASE + 'hi.m3u8'
     assert len(calls) == verify.MAX_FETCHES
+
+
+@requires_ffprobe
+def test_direct_and_wrapped_audio_keep_their_own_http_types():
+    def fetch(url, limit):
+        if url == BASE:
+            return b'#EXTM3U\nlive', {'Content-Type': 'audio/x-mpegurl'}, url
+        assert url == BASE + 'live'
+        return ((FIXTURES / 'mp3-44100.mp3').read_bytes()[:limit],
+                {'Content-Type': 'Audio/MPEG; charset=binary'}, url)
+
+    direct = _stream_entry(verify.check_stream(BASE + 'live', fetch, FFPROBE))
+    assert direct['content_type'] == 'audio/mpeg'
+    assert 'target_format' not in direct
+    wrapped = _stream_entry(verify.check_stream(BASE, fetch, FFPROBE))
+    assert wrapped['format'] == 'playlist' and wrapped['content_type'] == 'audio/x-mpegurl'
+    assert wrapped['target_format'] == 'audio' and wrapped['target_content_type'] == 'audio/mpeg'
+    assert wrapped['codec'] == 'mp3' and wrapped['url'] == BASE
+
+
+@requires_ffprobe
+def test_only_verified_hls_variant_is_published_with_its_own_metadata():
+    master = (b'#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=512000,CODECS="flac"\ndown\n'
+              b'#EXT-X-STREAM-INF:BANDWIDTH=320000,CODECS="mp4a.40.2,avc1.42001e"\nlive\n'
+              b'#EXT-X-STREAM-INF:BANDWIDTH=96000,CODECS="mp4a.40.5"\nuntested')
+
+    def fetch(url, limit):
+        if url == BASE:
+            return master, {'Content-Type': 'application/vnd.apple.mpegurl'}, BASE + 'cdn/master'
+        if url.endswith('/down'):
+            return None
+        if url == BASE + 'cdn/live':
+            return b'#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:2,\nseg.ts', {'Content-Type': 'application/x-mpegurl'}, url
+        assert url == BASE + 'cdn/seg.ts'
+        return (FIXTURES / 'aac-lc-44100.ts').read_bytes()[:limit], {'Content-Type': 'video/mp2t'}, url
+
+    entry = _stream_entry(verify.check_stream(BASE, fetch, FFPROBE))
+    assert entry['content_type'] == 'application/vnd.apple.mpegurl'
+    assert entry['codec'] == 'aac' and entry['bitrate'] != 320
+    rendition, = entry['renditions']
+    assert rendition['url'] == BASE + 'cdn/live'
+    assert rendition['bandwidth_kbps'] == 320 and rendition['codecs'] == 'mp4a.40.2,avc1.42001e'
+    assert rendition['content_type'] == 'application/x-mpegurl'
+    assert rendition['bitrate'] == entry['bitrate'] and rendition['bitrate_source'] == 'measured'
+    media = _stream_entry(verify.check_stream(BASE + 'cdn/live', fetch, FFPROBE))
+    assert media['content_type'] == 'application/x-mpegurl' and 'renditions' not in media

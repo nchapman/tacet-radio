@@ -716,8 +716,26 @@ The pipeline reserves each search fingerprint before dispatch; even an ambiguous
 failure leaves an `.attempt` marker beside the search cache. Do not remove it
 or switch to a benchmark command to retry. `--limit` preflights new searches;
 `--budget` is a separate OpenRouter USD threshold checked between batches of
-four, not a hard cap. A budget stop or uncertain model billing leaves no new
-preview. Paid responses persist in cache; inspect billing before resuming.
+four, not a hard cap. A stop leaves earlier completed checkpoints intact.
+OpenRouter requests are reserved before dispatch. Inspect uncertain billing
+before resuming; never delete reservations as a routine retry.
+
+### Resume production
+
+```sh
+# Example only: authorize both costs explicitly for each live invocation.
+uv run --env-file .env python -m tacet_radio.pipeline --live --through 288 --batch-size 256 --limit 256 --budget .50
+```
+
+`--through` is an absolute card count, capped at the listening view size.
+One writer advances the contiguous prefix, sharing both limits across the
+invocation. Rerun with the same target to reuse completed checkpoints and
+cached calls from an interrupted batch. `data/pipeline/usage.jsonl` records
+new requests, reported USD, uncertain billing keys and completed outcomes;
+it is not a provider invoice. Avoid concurrent experiments writing these caches.
+Keep listening, shortlist, homepages, registry, banks and genre files frozen:
+resume and assembly reject changed fingerprints. Use `--offset` and `--count`
+for an exact single-batch replay, not an overlapping range.
 
 This does not change `catalog.json`. Drafts still need editorial review,
 including technical claims and incidental track references. Stream verification
@@ -731,7 +749,8 @@ cached batch. No new station searches. `data/registry.sqlite` supplies the first
 usable listing favicon URL and `data/homepages.json` the first Open Graph URL
 per station. The public-only downloader deduplicates URLs. Results including
 failures are cached in `.cache/radio-art-v1/`. Keep `data/pipeline/artwork/`
-with the preview; offline replay checks asset hashes.
+with the preview; offline replay checks asset hashes. Add `--retry-artwork`
+to `--fetch-artwork` for an exact batch replay to retry unavailable downloads.
 
 JPEG, PNG, WebP, GIF and ICO inputs are bounded to 3 MiB and 12 MP. Skip tiny
 or blank images. Store static, metadata-stripped PNGs up to 512 px, retaining
@@ -761,6 +780,9 @@ source IDs, stream alternatives and artwork hashes. No network calls.
   pair. These groups never choose a winner or confer featured status.
 - `data/pipeline/comparisons.m3u8` queues each matched station once. Keep
   listening for later; tags alone cannot establish redundant programming.
+- `data/pipeline/near-misses.m3u8` starts with positive cases lost during
+  drafting, then unresolved cards and up to three routine examples. See
+  `curation.json` for reasons and advisory genre flags. Neither queue edits picks.
 
 Edit `editorial/catalog.toml` for holds with reasons, ordered featured IDs and
 ordered collection members. References use listening-card IDs and must resolve
@@ -786,7 +808,10 @@ no playable stream is reported and omitted unless featured or collected, in
 which case staging fails with the reference that needs repair. A successful
 sample is not a guarantee of continuous or global playback.
 
-The command stages a **new directory** as a unit. It never uploads, replaces
+The command stages a **new directory** and a sibling `<output>.v1.zip` with
+identical contents at its root. The stored ZIP has fixed timestamps and modes;
+limits are 512 MiB total, 16 MiB per JSON and 2 MiB per PNG. Generation time
+comes from the latest playback check. The command never uploads, replaces
 `data/catalog.json` or changes Tacet. Contents:
 
 - `catalog.json`, schema 4: generation time, partial-preview flag, genre model,
@@ -794,8 +819,12 @@ The command stages a **new directory** as a unit. It never uploads, replaces
   edited name, description, genre list, content type, country, homepage, source
   IDs, explicit network ID, artwork and colors. `featured` is a boolean per
   station. `urls` mirrors `streams` order, with `checked_at` on each stream.
-  `radiobrowser` is an array of non-held upstream claims (UUID, country code,
-  state, language and coordinates), not a synthetic location or a v3 object.
+  Provisional `rb-` IDs become `tacet-` in stations and picks, preserving
+  `source_ids`. `radiobrowser` lists non-held claims (source ID, UUID, reported
+  codec, verified URLs only, country code, state, language and coordinates).
+  Stream `stationuuids` require exact original or resolved URL matches. Fresh
+  checks retain MIME, playlist target type and measured HLS rendition details,
+  not temporary child URLs. Refresh pre-metadata checks with `--live`.
 - `collections.json`, schema 1: `collections` is an ordered array of objects
   with `id`, `name`, `description` and ordered `station_ids`. Define one
   `[collections.slug]` table per collection in `editorial/catalog.toml`.

@@ -101,3 +101,34 @@ def test_blind_comparison_replays_without_repaying_or_leaking_prior_decisions(mo
     assert not report['rows']['b']['draft']
     assert report['rows']['b']['expanded']['citations'][0]['origin'] == 'same_site'
     assert report['rows']['a']['expanded']['citations'][0]['origin'] == 'original'
+
+
+def test_display_text_matches_without_rewriting_citation_or_request():
+    source = {'url': SOURCES[1]['url'],
+              'text': 'Tonight: “Montréal’s\n [jazz sessions](https://guide.example/shows) – live”.'}
+    quote = '"Montréal\'s jazz sessions - live"'
+    sources = [SOURCES[0], source]
+    decision = selection.assess(judgment(1, quote), sources, 1, {source['url']: False})
+    assert decision['citations'] == [{'index': 1, 'origin': 'off_site', 'url': source['url'], 'quote': quote}]
+    assert selection.assess(judgment(0, quote), sources, 1, {})['verdict'] == 'unmatched'
+    request = selection.request_for('Radio', sources, selection.CALIBRATED)
+    assert json.loads(request['messages'][1]['content'])['excerpts']['1'] == source['text']
+
+
+@pytest.mark.parametrize('quote', ['Montreal jazz sessions', 'Montréal sessions', 'Montréal jazz session',
+                                   'Montréal jazz sessions tonight', 'Montréal JAZZ sessions',
+                                   'jazz [sessions](https://invented.example/)', 'a     b'])
+def test_normalization_still_requires_the_entire_quote(quote):
+    source = {'url': SOURCES[0]['url'], 'text': 'Montréal jazz sessions a     b'}
+    assert selection.assess(judgment(0, quote), [source], 1, {})['verdict'] == 'unmatched'
+
+
+def test_quote_in_continuous_japanese_text_does_not_require_spaces():
+    source = {'url': SOURCES[0]['url'], 'text': '毎日日本の民謡を紹介します。'}
+    assert selection.assess(judgment(0, '日本の民謡'), [source], 1, {})['verdict'] == 'case'
+
+
+def test_link_destination_and_unaccented_prefix_are_not_visible_evidence():
+    source = {'url': SOURCES[0]['url'], 'text': 'Live [music](https://guide.example/jazz) at the cafe\u0301'}
+    for quote in ('guide.example', 'at the cafe'):
+        assert selection.assess(judgment(0, quote), [source], 1, {})['verdict'] == 'unmatched'

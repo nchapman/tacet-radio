@@ -79,3 +79,72 @@ def test_missing_cost_stops_and_quarantines_the_paid_response(tmp_path, monkeypa
     for token in ('key', None):
         with pytest.raises(ValueError, match='billing'):
             enrich.benchmark({'a': ROW}, token, 1)
+
+
+@pytest.mark.parametrize('failure', [requests.Timeout, requests.ConnectionError, KeyboardInterrupt])
+def test_ambiguous_purchase_blocks_replay_until_billing_checked(tmp_path, monkeypatch, failure):
+    monkeypatch.setattr(enrich, 'CACHE', tmp_path)
+    request = {'model': 'example'}
+    calls = []
+
+    def post(*args, **kwargs):
+        calls.append(kwargs['json'])
+        assert len(calls) == 1, 'duplicate purchase'
+        raise failure()
+
+    monkeypatch.setattr(requests, 'post', post)
+    if failure is KeyboardInterrupt:
+        with pytest.raises(KeyboardInterrupt):
+            enrich.completion(request, 'key')
+    else:
+        with pytest.raises(ValueError, match='billing'):
+            enrich.completion(request, 'key')
+    for token in ('key', None):
+        with pytest.raises(ValueError, match='billing') as error:
+            enrich.completion(request, token)
+        assert enrich.digest(request) in str(error.value)
+    assert calls == [request]
+
+
+def test_in_flight_completion_excludes_another_buyer(tmp_path, monkeypatch):
+    monkeypatch.setattr(enrich, 'CACHE', tmp_path)
+    request = {'model': 'example'}
+
+    def post(*args, **kwargs):
+        monkeypatch.setattr(requests, 'post', lambda *a, **kw: pytest.fail('duplicate purchase'))
+        with pytest.raises(ValueError, match='billing'):
+            enrich.completion(request, 'other')
+        return response(answer())
+
+    monkeypatch.setattr(requests, 'post', post)
+    assert enrich.completion(request, 'key') == (answer(), True)
+    assert enrich.completion(request, None) == (answer(), False)
+
+
+@pytest.mark.parametrize('contents', [b'', b'{', b'\xff', b'null', b'{"usage":{"cost":false}}',
+                                      json.dumps({'usage': {'cost': 10**400}}).encode()])
+def test_corrupt_paid_cache_never_replaced(tmp_path, monkeypatch, contents):
+    monkeypatch.setattr(enrich, 'CACHE', tmp_path)
+    monkeypatch.setattr(requests, 'post', lambda *a, **kw: pytest.fail('unexpected purchase'))
+    request = {'model': 'example'}
+    path = tmp_path / f'{enrich.digest(request)}.json'
+    path.write_bytes(contents)
+    for token in (None, 'key'):
+        with pytest.raises(ValueError, match='billing') as error:
+            enrich.completion(request, token)
+        assert enrich.digest(request) in str(error.value)
+        assert path.read_bytes() == contents
+
+
+def test_failed_response_write_leaves_reservation(tmp_path, monkeypatch):
+    monkeypatch.setattr(enrich, 'CACHE', tmp_path)
+    request = {'model': 'example'}
+    blocked = tmp_path / f'{enrich.digest(request)}.json.tmp'
+    blocked.mkdir()
+    monkeypatch.setattr(requests, 'post', lambda *a, **kw: response(answer()))
+    with pytest.raises(ValueError, match='billing'):
+        enrich.completion(request, 'key')
+    blocked.rmdir()
+    monkeypatch.setattr(requests, 'post', lambda *a, **kw: pytest.fail('duplicate purchase'))
+    with pytest.raises(ValueError, match='billing'):
+        enrich.completion(request, 'key')

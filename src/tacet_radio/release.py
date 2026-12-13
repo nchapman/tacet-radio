@@ -2,16 +2,22 @@
 import argparse
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+import json
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile, ZipInfo
 
 from . import assemble, harvest, verify
 from .catalog import _stream_entry
 from .listening import option_rank
-from .util import write_json_atomic
+from .registry import _slug
 
 CACHE = Path('.cache/release-checks-v1')
 MAX_AGE = timedelta(hours=24)
+MAX_BUNDLE_BYTES = 512 * 1024 * 1024
+MAX_JSON_BYTES = 16 * 1024 * 1024
+MAX_ARTWORK_BYTES = 2 * 1024 * 1024
 
 
 def playable(station, checks, now):
@@ -24,11 +30,22 @@ def playable(station, checks, now):
             raise ValueError(f"Expired or invalid playback evidence for {station['id']}; rerun with --live")
         if check['verified'] is True:
             accepted.append(check)
-    return [{**_stream_entry(c), 'checked_at': c['checked_at']}
-            for c in sorted(accepted, key=option_rank, reverse=True)]
+    streams = []
+    for check in sorted(accepted, key=option_rank, reverse=True):
+        stream = {**_stream_entry(check), 'checked_at': check['checked_at']}
+        # Playback starts at the master. Its children can contain temporary session tokens.
+        if 'renditions' in stream:
+            stream['renditions'] = [{k: v for k, v in child.items() if k != 'url'}
+                                    for child in stream['renditions']]
+        streams.append(stream)
+    return streams
 
 
-def attribution(station, registry):
+def attribution(station, registry, urls):
+    def verified_url(value):
+        url = (value or '').strip()
+        return url if url in urls else None
+
     # Preserve distinct upstream claims, including conflicting locations, rather than averaging them.
     records = []
     for key in station['source_ids']:
@@ -37,10 +54,23 @@ def attribution(station, registry):
         for uid, listing in registry[key]['listings'].items():
             if listing['hold']:
                 continue
-            records.append({'stationuuid': uid, 'countrycode': listing['countrycode'] or None,
+            records.append({'stationuuid': uid, 'source_id': key, 'codec': listing.get('codec') or None,
+                            'url': verified_url(listing.get('url')),
+                            'url_resolved': verified_url(listing.get('url_resolved')),
+                            'countrycode': listing['countrycode'] or None,
                             'state': listing['state'] or None, 'language': listing['language'] or None,
                             'geo_lat': listing['geo_lat'], 'geo_long': listing['geo_long']})
     return records
+
+
+def stationuuids(url, claims):
+    # Never infer click attribution from rank, codec or a normalized URL.
+    return [c['stationuuid'] for c in claims if url in (c['url'], c['url_resolved'])]
+
+
+def public_id(key):
+    # The client reserves rb- for its live directory. Keep explicit editorial IDs.
+    return 'tacet-' + key[3:] if key.startswith('rb-') else key
 
 
 def build(preview, checks, registry, now):
@@ -51,53 +81,134 @@ def build(preview, checks, registry, now):
         if not streams:
             unavailable.append(key)
             continue
-        stations.append({**station, 'streams': streams, 'urls': [s['url'] for s in streams],
-                         'featured': key in preview['featured'], 'radiobrowser': attribution(station, registry)})
-    available = {s['id'] for s in stations}
-    assemble.ordered(preview['featured'], available, 'featured')
-    for item in preview['collections']:
-        assemble.ordered(item['station_ids'], available, item['id'])
+        urls = [s['url'] for s in streams]
+        claims = attribution(station, registry, urls)
+        for stream in streams:
+            stream['stationuuids'] = stationuuids(stream['url'], claims)
+        stations.append({**station, 'id': public_id(key), 'streams': streams, 'urls': urls,
+                         'featured': key in preview['featured'], 'radiobrowser': claims})
     if not stations:
         raise ValueError('No playable stations')
-    catalog = {'schema_version': 4, 'generated_at': now.isoformat(), 'preview': not preview['complete'],
+    available = {s['id'] for s in preview['stations']} - set(unavailable)
+
+    def picks(ids, label):
+        return [public_id(k) for k in assemble.ordered(ids, available, label)]
+
+    # Use the evidence snapshot time so replaying fresh checks is byte-reproducible.
+    latest = max(datetime.fromisoformat(c['checked_at']) for s in preview['stations']
+                 for c in checks[s['id']]['checks'])
+    catalog = {'schema_version': 4, 'generated_at': latest.isoformat(), 'preview': not preview['complete'],
                'genre_model': preview['genre_model'], 'station_count': len(stations),
-               'featured': preview['featured'], 'stations': stations}
-    collections = {'schema_version': 1, 'collections': preview['collections']}
+               'featured': picks(preview['featured'], 'featured'), 'stations': stations}
+    collections = {'schema_version': 1, 'collections': [
+        {**item, 'station_ids': picks(item['station_ids'], item['id'])} for item in preview['collections']]}
+    validate(catalog, collections)
     return catalog, collections, unavailable
 
 
+def validate(catalog, collections):
+    rows = catalog['stations']
+    ids = {s['id'] for s in rows}
+    if (catalog['schema_version'] != 4 or collections['schema_version'] != 1 or not rows
+            or len(ids) != len(rows) or catalog['station_count'] != len(rows)):
+        raise ValueError('Invalid release schema, count or duplicate station ID')
+    featured = set(assemble.ordered(catalog['featured'], ids, 'featured'))
+    seen = set()
+    for item in collections['collections']:
+        key = item['id']
+        if not _slug(key) or key in seen or not assemble.ordered(item['station_ids'], ids, key):
+            raise ValueError(f'Invalid collection: {key}')
+        seen.add(key)
+    for row in rows:
+        key, sources = row['id'], row['source_ids']
+        if (not _slug(key) or key.startswith('rb-') or key not in map(public_id, sources)
+                or row['featured'] is not (key in featured)):
+            raise ValueError(f'Invalid station identity or feature: {key}')
+        urls, claims = row['urls'], row['radiobrowser']
+        if (not urls or len(set(urls)) != len(urls) or urls != [s['url'] for s in row['streams']]
+                or any(not harvest.destination(url) for url in urls)):
+            raise ValueError(f'Invalid stream URLs: {key}')
+        for claim in claims:
+            if (claim['source_id'] not in sources or any(u is not None and u not in urls
+                    for u in (claim['url'], claim['url_resolved']))):
+                raise ValueError(f'Invalid Radio Browser claim: {key}')
+        for stream in row['streams']:
+            if stream['stationuuids'] != stationuuids(stream['url'], claims):
+                raise ValueError(f'Invalid stream attribution: {key}')
+
+
+def archive_path(destination):
+    return destination.with_name(destination.name + '.v1.zip')
+
+
+def files(catalog, collections, root):
+    for name, document in [('catalog.json', catalog), ('collections.json', collections)]:
+        data = json.dumps(document, ensure_ascii=False, separators=(',', ':'), sort_keys=True,
+                          allow_nan=False).encode()
+        if len(data) > MAX_JSON_BYTES:
+            raise ValueError(f'Oversized document: {name}')
+        yield name, data
+    for path in sorted({s['artwork'] for s in catalog['stations'] if s['artwork'] is not None}):
+        if not re.fullmatch(r'artwork/[0-9a-f]{64}\.png', path):
+            raise ValueError(f'Invalid artwork path: {path}')
+        source = root / path
+        if source.is_symlink() or source.parent.is_symlink() or not source.is_file():
+            raise ValueError(f'Expected regular artwork file: {path}')
+        with source.open('rb') as fh:
+            data = fh.read(MAX_ARTWORK_BYTES + 1)
+        if not data or len(data) > MAX_ARTWORK_BYTES or path != f'artwork/{sha256(data).hexdigest()}.png':
+            raise ValueError(f'Damaged or oversized artwork: {path}')
+        yield path, data
+
+
 def stage(destination, catalog, collections, root=assemble.ROOT):
-    if destination.exists():
-        raise ValueError(f'Choose a new output directory: {destination}')
+    archive = archive_path(destination)
+    if any(p.exists() or p.is_symlink() for p in (destination, archive)):
+        raise ValueError(f'Choose a new output directory and archive: {destination}, {archive}')
+    validate(catalog, collections)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent) as work:
         bundle = Path(work) / 'bundle'
         (bundle / 'artwork').mkdir(parents=True)
-        for path in {s['artwork'] for s in catalog['stations'] if s['artwork']}:
-            asset = (root / path).read_bytes()
-            if path != f'artwork/{sha256(asset).hexdigest()}.png':
-                raise ValueError(f'Damaged artwork: {path}')
-            (bundle / path).write_bytes(asset)
-        write_json_atomic(bundle / 'catalog.json', catalog)
-        write_json_atomic(bundle / 'collections.json', collections)
-        bundle.rename(destination)
+        packed = Path(work) / 'bundle.zip'
+        total = 0
+        # Stored entries: no decompressor needed, fixed epoch and file mode, no host metadata.
+        with ZipFile(packed, 'x', allowZip64=False) as z:
+            for name, data in files(catalog, collections, root):
+                total += len(data)
+                if total > MAX_BUNDLE_BYTES:
+                    raise ValueError('Oversized bundle payload')
+                entry = ZipInfo(name)
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                z.writestr(entry, data)
+                (bundle / name).write_bytes(data)
+        if packed.stat().st_size > MAX_BUNDLE_BYTES:
+            raise ValueError('Oversized bundle archive')
+        archive.hardlink_to(packed)
+        try:
+            bundle.rename(destination)
+        except OSError:
+            archive.unlink()
+            raise
+    return archive
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true', help='refresh all final stream checks, no model calls')
     parser.add_argument('--partial', action='store_true', help='allow an incomplete preview only')
-    parser.add_argument('--output', required=True, type=Path, help='new local directory')
+    parser.add_argument('--output', required=True, type=Path, help='new local directory; also writes <output>.v1.zip')
     parser.add_argument('batches', nargs='*', type=Path)
     args = parser.parse_args()
-    if args.output.exists():
-        parser.error('Output directory must not exist')
+    if any(p.exists() or p.is_symlink() for p in (args.output, archive_path(args.output))):
+        parser.error('Output directory and archive must not exist')
     preview, _, _ = assemble.load(args.batches, args.partial)
     options = {s['id']: dict.fromkeys(s['urls'], s['id']) for s in preview['stations']}
     checks = verify.verify(options, fetch=harvest.fetch if args.live else None, refresh=args.live, cache=CACHE)
     catalog, collections, unavailable = build(preview, checks, harvest.candidates(), datetime.now(timezone.utc))
-    stage(args.output, catalog, collections)
-    print(args.output, catalog['station_count'], 'stations;', sum(len(s['streams']) for s in catalog['stations']),
+    archive = stage(args.output, catalog, collections)
+    print(args.output, archive, catalog['station_count'], 'stations;', sum(len(s['streams']) for s in catalog['stations']),
           'streams;', len(collections['collections']), 'collections; unavailable:', unavailable)
 
 

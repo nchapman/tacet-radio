@@ -1,3 +1,4 @@
+import json
 from http.client import HTTPMessage
 
 import pytest
@@ -49,3 +50,24 @@ def test_missing_page_is_not_a_network_request_offline(tmp_path, monkeypatch):
     monkeypatch.setattr(research, 'fetch', lambda *args, **kwargs: pytest.fail('network'))
     with pytest.raises(ValueError, match='--live'):
         research.collect('https://station.example/', False)
+
+
+def test_gather_uses_harvested_home_only_when_no_description_needs_attribution(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    home = 'https://station.example/'
+    other = 'https://station.example/other'
+    (tmp_path / 'data').mkdir()
+    pages = {'a': [{'source': 'file:///bad'}, {'source': home}],
+             'b': [{'source': home}, {'source': other}], 'c': [{'source': home}]}
+    (tmp_path / 'data/homepages.json').write_text(json.dumps(pages))
+    monkeypatch.setattr(research, 'collect', lambda url, live: {'url': url, 'status': 'unavailable'})
+    view = {key: {'name': key} for key in 'abcd'}
+    shortlist = {key: {'state': {}, 'provenance': {}} for key in view}
+    for key in 'bc':
+        shortlist[key]['state']['homepage_description'] = 'Jazz'
+    shortlist['b']['provenance']['source'] = other
+    rows = research.gather(dict.fromkeys(view, 'catalog'), view, shortlist, False)
+    assert rows['a']['metadata_url'] == home and not rows['a']['metadata']
+    assert rows['b']['metadata_url'] == other and rows['b']['metadata'] == 'Jazz'
+    assert rows['c']['metadata_url'] is None
+    assert rows['d']['metadata_url'] is None

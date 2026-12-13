@@ -7,6 +7,7 @@ import math
 import os
 from collections import Counter
 from pathlib import Path
+from sys import float_info
 
 import requests
 
@@ -74,27 +75,43 @@ def assess(answer: Row, evidence: list[Row]) -> Row:
 
 def completion(request: Row, token: str | None) -> tuple[Row, bool]:
     path = CACHE / f'{digest(request)}.json'
-    if path.exists():
-        return json.loads(path.read_text()), False
+    try:
+        answer = json.loads(path.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ValueError(f'Check billing for {path}; invalid completion cache, not retrying') from exc
+    else:
+        reported_cost(answer, request)
+        return answer, False
     if not token:
         raise ValueError(f'Missing completion {path}; use --live with a budget')
     CACHE.mkdir(parents=True, exist_ok=True)
-    response = requests.post('https://openrouter.ai/api/v1/chat/completions', json=request,
-                             headers={'Authorization': f'Bearer {token}'}, timeout=(5, 60),
-                             allow_redirects=False)
-    response.raise_for_status()
+    # Claim the final path exclusively. Only a complete response replaces this reservation.
     try:
+        with path.open('x', encoding='utf-8') as reservation:
+            json.dump({'pending': True}, reservation)
+    except FileExistsError as exc:
+        raise ValueError(f'Check billing for {path}; concurrent completion, not retrying') from exc
+    try:
+        response = requests.post('https://openrouter.ai/api/v1/chat/completions', json=request,
+                                 headers={'Authorization': f'Bearer {token}'}, timeout=(5, 60),
+                                 allow_redirects=False)
+        response.raise_for_status()
         answer = response.json()
-    except ValueError:
-        answer = {'invalid': True}
-    write_json_atomic(path, answer)
+        write_json_atomic(path, answer)
+    except (requests.RequestException, ValueError, OSError, RecursionError) as exc:
+        raise ValueError(f'Check billing for {path}; completion uncertain, not retrying') from exc
+    reported_cost(answer, request)
     return answer, True
 
 
 def reported_cost(answer: Row, request: Row) -> float:
+    if answer == {'pending': True}:
+        raise ValueError(f'Check billing for {digest(request)}; pending completion, not retrying')
     usage = answer.get('usage') if isinstance(answer, dict) else None
     cost = usage.get('cost') if isinstance(usage, dict) else None
-    if type(cost) not in (int, float) or not math.isfinite(cost) or cost < 0:
+    if type(cost) not in (int, float) or not 0 <= cost <= float_info.max:
         raise ValueError(f'Check billing for {digest(request)}; cached response lacks valid cost')
     return cost
 

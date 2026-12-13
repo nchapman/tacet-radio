@@ -144,3 +144,12 @@ def test_full_stages_deduplicate_and_verify_using_original_evidence(tmp_path, mo
     assert calls['write'] == {'feed': ITEM['name'], 'facts': [FACT['fact']]}
     assert calls['verify']['excerpts'] == calls['identify']['excerpts']
     assert 'facts' not in calls['verify']
+
+
+def test_extract_normalizes_only_for_comparison_and_prefers_exact_selected_source():
+    fact = {'fact': 'Local jazz', 'quote': "Montréal's jazz - live"}
+    sources = [{'text': 'Montréal’s [jazz](/music)\u00a0—  live'}, {'text': fact['quote']}]
+    for indices, expected in [([0], 0), ([0, 1], 1)]:
+        row = {'sources': sources, 'indices': indices}
+        assert staged.advance('extract', row, {'facts': [fact]}) == 'write'
+        assert row['facts'] == [{'source': expected, **fact}]

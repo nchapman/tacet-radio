@@ -12,6 +12,7 @@ from pathlib import Path
 from .editorial import digest
 from .enrich import completion, reported_cost, sources
 from .intake import Row
+from .quotes import match_quote
 from .util import write_json_atomic
 
 MODEL = 'deepseek/deepseek-v4.1-flash-1017'
@@ -144,8 +145,8 @@ def advance(stage: str, row: Row, output: Row, *, cards: bool = False) -> str:
             if not isinstance(item, dict) or not all(nonempty(item.get(k)) for k in ('quote', 'fact')):
                 return 'invalid'
             quote = item['quote']
-            index = next((i for i in row['indices'] if quote in row['sources'][i]['text']), None)
-            if index is None or len(quote.strip()) < 5:
+            index = match_quote(quote, row['sources'], row['indices'])
+            if index is None:
                 return 'unmatched'
             matched.append({'source': index, 'fact': item['fact'], 'quote': quote})
         row['facts'] = matched

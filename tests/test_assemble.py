@@ -110,3 +110,81 @@ def test_compare_shared_feeds_without_merging_and_apply_explicit_holds():
     kept = curate(stations, {'holds': {'a': 'verify identity'}}, {})
     assert [s['id'] for s in kept['stations']] == ['b']
     assert kept['featured'] == []
+
+
+def test_near_misses_prioritize_cases_and_bound_routine_across_batches(batches):
+    parts, view = batches
+    rows = {'b': {'status': 'unmatched', 'selection': {'verdict': 'unmatched'}},
+            'd': {'status': 'rejected', 'selection': {'verdict': 'case', 'reason': 'Live sets'},
+                  'description_run': {'verdict': 'Only one show.'}},
+            'e': {'status': 'uncertain_feed', 'selection': {'verdict': 'case'},
+                  'description_run': {'attribution': 'Sibling feed.'}},
+            'f': {'status': 'unmatched', 'selection': {'verdict': 'case'}},
+            'g': {'status': 'unknown', 'selection': {'verdict': 'unknown'}}}
+    rows.update({k: {'status': 'routine'} for k in 'hijklmnop'})
+    parts[0]['rows']['b'] = rows.pop('b')
+    for key in rows:
+        view[key] = {**view['b'], 'name': key, 'domain': key}
+    parts[1]['rows'].update(dict(reversed(rows.items())))
+    parts.append({'offset': 10, 'catalog': preview({}, view, {}),
+                  'rows': {k: parts[1]['rows'].pop(k) for k in 'klmnop'}})
+    for batch in parts:
+        batch['snapshot'] = digest(view)
+    catalog, audit = assemble(iter(parts), view, {'holds': {'a': 'Check identity'}}, {}, {})
+    assert [s['id'] for s in catalog['stations']] == ['c']
+    queue = audit['near_misses']
+    assert [r['id'] for r in queue[:5]] == list('defbg')
+    assert queue[0]['selection_reason'] == 'Live sets' and queue[0]['verifier'] == 'Only one show.'
+    assert queue[1]['attribution'] == 'Sibling feed.'
+    assert queue[2]['selection'] == 'case' and queue[3]['selection'] == 'unmatched'
+    assert len(queue) == 8 and all(r['status'] == 'routine' for r in queue[5:])
+    assert assemble(parts, view, {}, {}, {})[1]['near_misses'] == queue
+
+
+def test_genre_review_is_advisory_and_keeps_verifier_context(batches):
+    parts, view = batches
+    for part, key, genres, verdict in [
+        (parts[0], 'a', ['pop', 'folk'], "'folk' is not clearly supported."),
+        (parts[1], 'c', ['doom metal', 'metal', 'heavy metal'], 'No unsupported claims.'),
+    ]:
+        run = part['rows'][key]['description_run']
+        run['verdict'] = verdict
+        run['card']['genres'] = genres
+        part['catalog']['stations'][0]['genres'] = genres
+    catalog, audit = assemble(parts, view, {}, {}, {})
+    assert [s['genres'] for s in catalog['stations']] == [['pop', 'folk'], ['doom metal', 'metal', 'heavy metal']]
+    caveat, overlap = audit['genre_review']
+    assert caveat['id'] == 'a' and caveat['verifier'] == "'folk' is not clearly supported."
+    assert not caveat['redundancies']
+    assert overlap['id'] == 'c' and not overlap['verifier_caveat']
+    assert overlap['redundancies'] == [['metal', 'doom metal'], ['metal', 'heavy metal']]
+
+
+def test_export_separate_listening_queues(batches, monkeypatch, tmp_path):
+    from tacet_radio import assemble as command
+
+    parts, view = batches
+    catalog, audit = assemble(parts, view, {}, {}, {})
+    assert audit['genre_review'] == []
+    monkeypatch.setattr(command, 'ROOT', tmp_path)
+    monkeypatch.setattr(command, 'load', lambda paths, partial: (catalog, audit, view))
+    monkeypatch.setattr('sys.argv', ['assemble'])
+    command.main()
+    for name, keys in [('comparisons', 'ac'), ('near-misses', 'b')]:
+        lines = (tmp_path / f'{name}.m3u8').read_text().splitlines()
+        assert lines[2::2] == [view[k]['best']['url'] for k in keys]
+
+
+@pytest.mark.parametrize('genres, flagged', [
+    (['classical', 'baroque'], True), (['orchestral', 'classical'], True),
+    (['punk', 'hardcore punk'], True), (['folk', 'rock', 'singer-songwriter'], False),
+])
+def test_genre_review_checks_pairs_without_changing_tags(batches, genres, flagged):
+    parts, view = batches
+    run = parts[0]['rows']['a']['description_run']
+    run['verdict'] = 'No concerns.'
+    run['card']['genres'] = genres.copy()
+    parts[0]['catalog']['stations'][0]['genres'] = genres.copy()
+    catalog, audit = assemble(parts[:1], view, {}, {}, {}, partial=True)
+    assert catalog['stations'][0]['genres'] == genres
+    assert bool(audit['genre_review']) == flagged

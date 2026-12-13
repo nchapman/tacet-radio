@@ -13,8 +13,10 @@ import unicodedata
 from typing import Any
 
 
-# Optional per-stream audio quality facts, projected only when known.
+# Optional per-stream playback and audio quality facts, projected only when known.
 _STREAM_META_FIELDS = (
+    "target_format",
+    "target_content_type",
     "codec",
     "profile",
     "bitrate",

@@ -167,9 +167,11 @@ def gather(sample: Row, view: Row, shortlist: Row, live: bool) -> Row:
         sources = [pages[url]] if url else []
         if url and 'follow' in pages[url]:
             sources.append(pages[pages[url]['follow']])
+        metadata = shortlist[k]['state'].get('homepage_description') or ''
+        # Without a description the URL is just the catalog homepage, not an evidence citation.
+        metadata_url = shortlist[k]['provenance'].get('source') if metadata else url or None
         rows[k] = {'name': view[k]['name'], 'stratum': group, 'pages': sources,
-                   'metadata_url': shortlist[k]['provenance'].get('source'),
-                   'metadata': shortlist[k]['state'].get('homepage_description') or ''}
+                   'metadata_url': metadata_url, 'metadata': metadata}
     print(len(rows), 'stations;', len(pages), 'pages;', Counter(p['status'] for p in pages.values()), flush=True)
     return rows
 

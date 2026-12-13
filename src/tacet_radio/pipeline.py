@@ -3,9 +3,9 @@ import argparse
 import json
 import math
 import os
-from collections import Counter
 from pathlib import Path
 
+from . import checkpoints
 from .catalog import _stream_entry
 from .editorial import digest
 from .enrich import sources
@@ -77,32 +77,68 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true', help='fetch pages and purchase uncached calls')
     parser.add_argument('--fetch-artwork', action='store_true', help='allow artwork downloads without paid calls')
+    parser.add_argument('--retry-artwork', action='store_true', help='retry unavailable downloads in processed batches')
     parser.add_argument('--offset', type=int, default=0)
-    parser.add_argument('--count', type=int, default=32)
+    parser.add_argument('--count', type=int, help='single batch length (default 32)')
+    parser.add_argument('--through', type=int, help='resume the contiguous prefix through this many cards')
+    parser.add_argument('--batch-size', type=int, default=256, help='checkpoint interval for --through')
     parser.add_argument('--limit', type=int, default=32, help='maximum new Fast searches')
     parser.add_argument('--budget', type=float, default=.10, help='OpenRouter USD stop threshold')
     args = parser.parse_args()
     router = os.getenv('OPENROUTER_API_KEY') if args.live else None
     parallel = os.getenv('PARALLEL_API_KEY') if args.live else None
-    if args.offset < 0 or args.count < 1 or args.limit < 0:
-        parser.error('Use a positive count and nonnegative offset and search limit')
+    if args.through is not None and (args.through < 1 or args.count is not None or args.offset):
+        parser.error('--through requires a positive target and no --count or --offset')
+    if args.retry_artwork and not (args.live or args.fetch_artwork):
+        parser.error('--retry-artwork requires --live or --fetch-artwork')
+    if args.offset < 0 or (args.count is not None and args.count < 1) or args.limit < 0 or args.batch_size < 1:
+        parser.error('Use positive counts and nonnegative offset and search limit')
     if args.live and (not router or not parallel or not math.isfinite(args.budget) or args.budget <= 0):
         parser.error('Live runs require both API keys and a positive finite budget')
+    with checkpoints.exclusive():
+        execute(args, router, parallel)
+
+
+def execute(args, router, parallel):
+    frozen = checkpoints.fingerprint()
     view = json.loads(Path('data/listening.json').read_text())
     shortlist = json.loads(Path('data/shortlist.json').read_text())
-    keys = listening_order(view)[args.offset:args.offset + args.count]
-    if not keys:
-        parser.error('No stations at this offset')
-    inputs = gather(dict.fromkeys(keys, 'catalog'), view, shortlist, args.live)
-    results = select_and_describe(inputs, view, router, parallel, args.budget, args.limit)
-    catalog = preview(results, view, inputs)
-    attach(catalog, results, args.live or args.fetch_artwork)
-    print(sum(bool(s['artwork']) for s in catalog['stations']), 'stations with artwork')
-    path = Path('data/pipeline') / f'{args.offset}-{args.offset + len(keys)}.json'
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_json_atomic(path, {'offset': args.offset, 'snapshot': digest(view),
-                             'rows': results, 'catalog': catalog})
-    print(path, Counter(r['status'] for r in results.values()))
+    order = listening_order(view)
+    snapshot = digest(view)
+    if args.through is None:
+        start = args.offset
+        size = args.count or 32
+        stop = min(start + size, len(order))
+        if start >= stop:
+            raise ValueError('No stations at this offset')
+    else:
+        start = checkpoints.resume_offset(order, frozen, GENRE_VERSION)
+        size, stop = args.batch_size, min(args.through, len(order))
+        print(f'Checkpoint: {start}/{len(order)}; target {stop}', flush=True)
+    budget, limit = args.budget, args.limit
+    while start < stop:
+        if router and budget <= 0:
+            raise ValueError(f'OpenRouter budget exhausted at {start}; resume with a new budget')
+        end = min(start + size, stop)
+        path = checkpoints.ROOT / f'{start}-{end}.json'
+        print(f'Processing {path}', flush=True)
+        before = checkpoints.cached_keys()
+        batch = None
+        try:
+            inputs = gather(dict.fromkeys(order[start:end], 'catalog'), view, shortlist, args.live)
+            results = select_and_describe(inputs, view, router, parallel, budget, limit)
+            catalog = preview(results, view, inputs)
+            attach(catalog, results, args.live or args.fetch_artwork, retry_failed=args.retry_artwork)
+            if checkpoints.fingerprint() != frozen:
+                raise ValueError('Pipeline inputs changed during the batch; restore the original snapshot')
+            output = {'offset': start, 'snapshot': snapshot, 'inputs': frozen, 'rows': results, 'catalog': catalog}
+            write_json_atomic(path, output)
+            batch = output
+        finally:
+            usage = checkpoints.record(start, end, before, batch, frozen)
+        budget -= usage['router_usd']
+        limit -= usage['search_attempts']
+        start = end
 
 
 if __name__ == '__main__':
