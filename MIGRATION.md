@@ -564,6 +564,39 @@ need outside-source review, including two earlier wrong-feed cases (Miss 104
 and Vanavil ARR). Rainwave Game illustrates the danger: the external evidence
 names Rainwave generally, not necessarily its Game stream. No automatic release.
 
+## Positive selection experiment
+
+Run `uv run python -m tacet_radio.selection` after both staged samples and the
+search fallback. Add `--live --budget 0.15` with `OPENROUTER_API_KEY` to buy
+missing DeepSeek judgments. This never searches or crawls. The USD threshold
+is checked between batches of four. Incomplete runs stop without a new report;
+completed requests are cached. Check billing before resuming a failed paid call.
+
+`data/selection.json` is an experiment, not a filter or a playlist. Each model
+call sees only the feed name and numbered excerpts. It does not receive prior
+verdicts, copy, website status, popularity, codec or bitrate. `base` asks for
+a positive programming case from original evidence. `expanded` repeats that
+question with cached search evidence where available (only the 75 previous
+holds). `listener` asks what someone would specifically tune in to hear using
+the same evidence as `expanded`. Identical inputs reuse a completion.
+
+`case` and `routine` require matching quotes. `routine` means the model found
+no compelling distinction in an apparently identifiable offer, not that the
+station is bad. Keep `unknown`, `no_evidence`, `invalid` and `unmatched`
+separate. Quote matching cannot validate attribution, editorial taste or the
+truth of a source. The `draft` flag records whether either previous description
+run produced copy; it is not input to selection.
+
+On the 120 cards, the programming question found 12 cases before fallback
+and 16 afterward. The listener question found 64 on the same expanded evidence:
+15 shared positives, 49 listener-only, one programming-only and 55 with neither
+positive (including unresolved cases). KVMR and Solar Radio were shared positives
+despite lacking a draft. Listener-only results recovered SikhNet All Gurbani
+Styles and Radio TropiConce, but also endorsed single-artist streams such as
+Exclusively Roxette. Use disagreements for review, not automatic admission or
+exclusion. The second prompt was developed after inspecting the first results;
+these are correlated judgments, not a validation set. 297 calls cost $0.055744.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.
