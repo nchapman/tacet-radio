@@ -80,6 +80,72 @@ prefix and homepage host. The 58 series (3,636 IDs) include both themed streams
 and BBC regional services. This is an overlapping editorial view, never a
 network assignment or a reason to suppress a broadcaster on its own.
 
+## Compare first-pass policies
+
+```sh
+uv run python -m tacet_radio.experiments .cache/radio-browser.json --catalog data/catalog.json > .cache/waves.json
+```
+
+Omit `--catalog` to run without the legacy benchmark. This experiment rebuilds
+triage in memory from the snapshot and editorial decisions. It never changes the
+registry. All comparisons count **work units** (one single or intact cohort), not
+unique broadcasters. Benchmark matches count catalog IDs with an unheld UUID in
+those units. The old list is a biased positive control, not a quality label.
+
+| Policy | Units | Benchmark IDs | Country codes | Language codes |
+| --- | ---: | ---: | ---: | ---: |
+| All first-pass units | 59,987 | 342 | 233 | 197 |
+| No SSL flag and aligned last check/success | 57,855 | 341 | 233 | 190 |
+| At least ten votes | 29,897 | 275 | 219 | 144 |
+| Codec-specific audio floor | 45,952 | 286 | 228 | 184 |
+| Homepage used by ≤5 eligible listings | 41,164 | 307 | 224 | 191 |
+| Metadata: that page test or a homepage plus tags | 50,797 | 329 | 232 | 195 |
+| Audio and metadata on the same listing | 38,604 | 275 | 228 | 182 |
+| Priority: also admit specific pages with tags, language or state, and mapped IDs | 47,084 | 319 | 231 | 194 |
+| Within-country sample | 30,223 | 239 | 233 | 197 |
+| Within-country sample with capped vote bonus | 30,248 | 275 | 233 | 197 |
+
+Audio floors are reported MP3 128, AAC 64, AAC+ 48 or OGG 96 kbps, or FLAC;
+these are experimental comparisons, not measured quality or playback checks.
+The sample ranks units by one point each for the page, metadata, audio and
+combined tests, optionally adding two points for ten or more votes. Take the
+highest half per country (including an unknown bucket), at least five if
+available, plus the top five per supplied language and all explicitly mapped
+services in the first pass. Ties use stable IDs. Unvalidated codes indicate
+presence only, not representative coverage within a region or language.
+
+**Use for ordering, not exclusion.** `waves.sample` is the boosted experiment
+(including all 42 CBC services). `waves.priority` adds the other 17,380 priority
+units; `waves.later` retains the remaining 12,359. The sample alone defers 67
+benchmark IDs, including BBC Radio 1Xtra. Label examples across all three waves
+before adopting any threshold. Do not equate fewer units with proven savings.
+
+## Small connectivity pilot
+
+```sh
+uv run python -m tacet_radio.pilot .cache/radio-browser.json .cache/triage.json .cache/pilot.json
+```
+
+Dry run by default. Use the same snapshot as triage; add `--live` and a **new**
+output path to perform up to 240 GETs. Only provisional listings, HTTPS on 443,
+one per hostname across groups, four workers, public IPv4 only, TLS verification,
+4 KiB body prefix, no retries, redirects or nested playlist requests. Redirects
+are recorded, not followed. This is not a production network policy. Results
+are keyed by UUID, with header presence only; no stream URLs or audio saved.
+
+| 60 distinct hosts per group | Audio / HLS / wrapper | Redirect | Inconclusive | Unknown | ICY URL present |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SSL flag | 17 / 2 / 0 | 2 | 39 | 0 | 11 |
+| Last check differs from last success, no SSL flag | 26 / 1 / 1 | 10 | 21 | 1 | 24 |
+| Sparse metadata queue | 30 / 7 / 3 | 17 | 3 | 0 | 21 |
+| Ordinary first pass | 33 / 6 / 3 | 15 | 3 | 0 | 20 |
+
+Prefer targeted verification of flagged streams and metadata recovery for sparse
+ones. Inconclusive includes DNS, TLS, timeouts and non-success responses; it does
+not mean dead. MIME and prefix recognition do not prove playback. This was one
+point in time, host-diverse rather than traffic-weighted, not a directory-wide
+failure estimate. The returned body samples totaled 443,003 bytes, not wire cost.
+
 ## Reproduce the intake audit
 
 For a comparison, pass a published v3 `data/catalog.json` as a benchmark. The first command downloads community metadata, **not**
@@ -137,6 +203,7 @@ languages, regions, broadcasters and technical quality before scaling.
 - [x] Build a seed-independent registry, explicit grouping, manual additions,
       individual holds and a regional CBC control set.
 - [x] Generate alternate-stream suggestions, disjoint work queues and bulk review lists.
+- [x] Compare pre-enrichment policies and pilot bounded HTTPS responses across four strata.
 - [ ] Review unmatched benchmark stations for worthwhile manual additions.
 - [ ] Define the editorial rubric and label a representative sample, including
       junk, station farms, niche music, public speech and sparse local listings.
