@@ -324,6 +324,32 @@ uv run python -m tacet_radio.shortlist
   are flagged by exact text reuse across eligible IDs. Counts refer to IDs,
   not unique services. Neither file replaces `data/catalog.json`.
 
+## Listening views
+
+Run `uv run python -m tacet_radio.listening` after `shortlist`, on the same
+registry snapshot. No downloads, model calls or changes to station identities.
+
+- `data/listening.json` is the working set. Provisional IDs can share a card
+  when the transport-stripped name and country agree, the entire set shares
+  a normalized homepage or exact verified endpoint, and known languages and
+  regional fields are compatible. Explicitly curated IDs stay separate. Each
+  card references its input IDs and keeps all independently verified URLs,
+  preferring FLAC, bitrate, channels, sample rate, then HTTPS. Refer back to
+  `data/verified.json` for failed or borrowed checks.
+- `data/listening-review.json` keeps the other cards, including upstream
+  identity flags, matching names in one country, overlapping streams, and
+  cards where audio was only verified through a different group. These are
+  **not** exclusions. Inspect `data/listening-audit.json` for collision sets,
+  review order and browse order. Browse order takes one entry per homepage
+  domain (stream host fallback) before second entries. Domains are a diversity
+  heuristic, not declarations of network ownership.
+- Open `data/listening.m3u8` in a playlist player to audition a cross-section.
+  It takes the strongest remaining Include scores above 0.5, at most one per
+  country, site and normalized name. Only this sample requires stereo and
+  the earlier format-specific `promising_audio` screen using measured rates.
+  These are listening suggestions, not featured picks. Stream URLs can expire;
+  keep the artifacts local and regenerate after refreshing the intake.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.
