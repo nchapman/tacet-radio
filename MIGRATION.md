@@ -671,6 +671,38 @@ website quality as a proxy. Examples from `selection-calibrated.json`:
   substantial repertoire overlap. Only off-site citations back the former's
   case. Check identity and compare rotations by ear; no automatic winner.
 
+## Catalog pipeline (unpublished preview)
+
+From `listening.json`, `shortlist.json` and `homepages.json`:
+
+```sh
+uv run python -m tacet_radio.pipeline --offset 0 --count 32
+# Purchase uncached requests and fetch missing pages:
+uv run --env-file .env python -m tacet_radio.pipeline --live --offset 0 --count 32 --limit 32 --budget .10
+```
+
+Advance offset by count against the same listening snapshot, or use a count
+covering the entire view. Order is site-diversified, not a random sample.
+`data/pipeline/0-32.json` holds a per-card audit under `rows` and a `catalog`
+preview with descriptions, source IDs and verified stream alternatives. End
+offsets are exclusive. Earlier experimental reports are not inputs. The first
+32 cards yielded 25 selection cases, 17 drafts, two drafts after search.
+
+Use one forward judgment. Only unknown or missing evidence gets a fallback:
+one Parallel Fast request (possibly multiple query strings in that request).
+Reuse cached hits. No new excerpts, failed search or inconclusive result means
+move on. No additional searches for writing, failed verification or weak copy.
+The pipeline reserves each search fingerprint before dispatch; even an ambiguous
+failure leaves an `.attempt` marker beside the search cache. Do not remove it
+or switch to a benchmark command to retry. `--limit` preflights new searches;
+`--budget` is a separate OpenRouter USD threshold checked between batches of
+four, not a hard cap. A budget stop or uncertain model billing leaves no new
+preview. Paid responses persist in cache; inspect billing before resuming.
+
+This does not change `catalog.json`. Drafts still need editorial review,
+including technical claims and incidental track references. Stream verification
+is from intake, not a fresh release check. No automatic features or collections.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.

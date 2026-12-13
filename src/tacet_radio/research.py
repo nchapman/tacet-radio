@@ -146,6 +146,10 @@ def main():
         output = Path('data/research-holdout.json')
     else:
         sample = select(view, shortlist, set(pilot))
+    write_json_atomic(output, gather(sample, view, shortlist, args.live))
+
+
+def gather(sample: Row, view: Row, shortlist: Row, live: bool) -> Row:
     home = json.loads(Path('data/homepages.json').read_text())
     urls = {k: next((p['source'] for p in home.get(k, []) if destination(p['source'], page=True)), '')
             for k in sample}
@@ -154,7 +158,7 @@ def main():
     with ThreadPoolExecutor(10) as pool:
         pending = set(urls.values()) - {''}
         for _ in range(2):
-            for page in pool.map(lambda u: collect(u, args.live), sorted(pending)):
+            for page in pool.map(lambda u: collect(u, live), sorted(pending)):
                 pages[page['url']] = page
             pending = {p['follow'] for p in pages.values() if 'follow' in p} - pages.keys()
     rows = {}
@@ -166,8 +170,8 @@ def main():
         rows[k] = {'name': view[k]['name'], 'stratum': group, 'pages': sources,
                    'metadata_url': shortlist[k]['provenance'].get('source'),
                    'metadata': shortlist[k]['state'].get('homepage_description') or ''}
-    write_json_atomic(output, rows)
-    print(len(rows), 'stations;', len(pages), 'pages;', Counter(p['status'] for p in pages.values()))
+    print(len(rows), 'stations;', len(pages), 'pages;', Counter(p['status'] for p in pages.values()), flush=True)
+    return rows
 
 
 if __name__ == '__main__':

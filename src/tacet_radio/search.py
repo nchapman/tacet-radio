@@ -105,10 +105,31 @@ def held_inputs(view: Row) -> tuple[Row, Row]:
     return inputs, baseline
 
 
-def augment(inputs: Row, view: Row, token: str | None, limit: int) -> tuple[Row, Row]:
+def search_once(payload: Row, token: str | None) -> Row | None:
+    # A timeout can still be billed. Keep the reservation even after a crash.
+    key = digest(payload)
+    if not (CACHE / f'{key}.json').exists():
+        marker = CACHE / f'{key}.attempt'
+        if marker.exists():
+            return None
+        if not token:
+            raise ValueError(f'Missing search {key}; use --live')
+        CACHE.mkdir(parents=True, exist_ok=True)
+        try:
+            marker.touch(exist_ok=False)
+        except FileExistsError:
+            return None
+    try:
+        return search(payload, token)
+    except (requests.RequestException, ValueError):
+        return None
+
+
+def augment(inputs: Row, view: Row, token: str | None, limit: int, *, once: bool = False) -> tuple[Row, Row]:
     payloads = {key: query(view[key]) for key in inputs}
     unique = {digest(p): p for p in payloads.values()}
-    missing = sum(not (CACHE / f'{k}.json').exists() for k in unique)
+    missing = sum(not (CACHE / f'{k}.json').exists() and not (once and (CACHE / f'{k}.attempt').exists())
+                  for k in unique)
     if token and missing > limit:
         raise ValueError(f'{missing} uncached searches exceed --limit {limit}')
     records = {}
@@ -116,12 +137,16 @@ def augment(inputs: Row, view: Row, token: str | None, limit: int) -> tuple[Row,
     with ThreadPoolExecutor(4) as pool:
         for start in range(0, len(keys), 4):
             batch = keys[start:start + 4]
-            futures = {k: pool.submit(search, unique[k], token) for k in batch}
+            futures = {k: pool.submit(search_once if once else search, unique[k], token) for k in batch}
             records.update((k, future.result()) for k, future in futures.items())
     augmented, audit = {}, {}
     for key, payload in payloads.items():
         fingerprint = digest(payload)
         record = records[fingerprint]
+        if record is None:
+            augmented[key] = inputs[key]
+            audit[key] = {'request': fingerprint, 'status': 'failed', 'sites': {}}
+            continue
         answer = record['response']
         extra = excerpts(answer['results'], view[key]['domain'])
         augmented[key] = {**inputs[key], 'pages': [*inputs[key]['pages'], *extra]}

@@ -172,7 +172,10 @@ def compare_orders(forward: Row, reverse: Row) -> Row:
                                      for c in d.get('citations', []))}
 
 
-def experiment(rows: Row, token: str | None, budget: float, *, calibrate: bool = False) -> Row:
+def experiment(rows: Row, token: str | None, budget: float, *, calibrate: bool = False,
+               single_pass: bool = False) -> Row:
+    if single_pass and not calibrate:
+        raise ValueError('Single pass requires the calibrated rubric')
     results, requests, costs = {}, {}, {}
     targets = defaultdict(list)
     for key, row in rows.items():
@@ -182,7 +185,7 @@ def experiment(rows: Row, token: str | None, budget: float, *, calibrate: bool =
             results[key]['draft'] = expanded['status'] == 'draft'
         modes = [('forward', expanded), ('reverse', expanded)] if calibrate else [
             ('base', row), ('expanded', expanded), ('listener', expanded)]
-        for mode, evidence in modes:
+        for mode, evidence in (modes[:1] if single_pass else modes):
             sources = evidence['sources']
             if not sources:
                 results[key][mode] = {'verdict': 'no_evidence'}
@@ -212,11 +215,14 @@ def experiment(rows: Row, token: str | None, budget: float, *, calibrate: bool =
                     results[key][mode] = {**decision, 'request': k}
             if token and (start % 40 == 0 or start + 4 >= len(keys)):
                 print(f'{len(costs)}/{len(keys)} judgments; new USD {spent:.5f}', flush=True)
-    if calibrate:
+    if calibrate and not single_pass:
         for result in results.values():
             result.update(compare_orders(result['forward'], result['reverse']))
     print('New USD', round(spent, 8))
-    return {'model': MODEL, 'costs': costs, 'rows': results}
+    report = {'model': MODEL, 'costs': costs, 'rows': results}
+    if single_pass:
+        report['spent'] = spent
+    return report
 
 
 def main():
