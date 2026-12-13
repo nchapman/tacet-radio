@@ -850,8 +850,10 @@ comes from the latest playback check. The command never uploads, replaces
 - [x] Write and verify titles, factual descriptions, content types and pinned MusicBrainz genres together.
 - [x] Cache preview artwork and extract dominant colors.
 - [x] Require a recently verified playable stream for local release staging.
-- [ ] Reassess the 42 Tacet editorial picks, explicit network mappings and nine ordered
-      collections. Validate references offline; never infer featured from source,
-      network or collection membership.
+- [ ] Reassess the 42 Tacet editorial picks and explicit network mappings. Never
+      infer featured from source, network or collection membership.
+- [ ] Follow the [collections brief](COLLECTIONS.md) after catalog selection:
+      choose concepts from the finished catalog, then automate membership,
+      ordering and refresh instead of carrying forward the nine legacy lists.
 - [ ] Validate the new schema and release both artifacts together. Retire the
       seed-first command and switch Tacet after coverage and playback checks.
