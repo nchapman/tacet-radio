@@ -199,9 +199,13 @@ def main():
           f"{len(audit['near_misses'])} near misses; {len(audit['genre_review'])} genre flags")
 
 
+def batch_paths():
+    return sorted((p for p in ROOT.glob('*.json') if re.fullmatch(r'\d+-\d+', p.stem)),
+                  key=lambda p: int(p.stem.split('-')[0]))
+
+
 def load(batches, partial):
-    paths = batches or sorted((p for p in ROOT.glob('*.json') if re.fullmatch(r'\d+-\d+', p.stem)),
-                                   key=lambda p: int(p.stem.split('-')[0]))
+    paths = batches or batch_paths()
     frozen = checkpoints.fingerprint()
     view = json.loads(Path('data/listening.json').read_text())
     decisions = tomllib.loads(Path('editorial/catalog.toml').read_text())

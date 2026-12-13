@@ -42,6 +42,24 @@ Choose the concepts together. The example stations help us evaluate an idea; the
 
 Start with **roughly 10–15 collections** if the material warrants it. Fewer is better than several versions of the same idea.
 
+## Field notes from the first full catalog
+
+The first pass produced 2,081 cards from 9,194 candidates, covering 87 reported countries and 192 genre terms. **These are leads, not a lineup.** The counts below come from keyword matches in descriptions before resolving duplicate feeds or checking full evidence. They can miss local terminology and include incidental mentions. The examples illustrate possible listening sequences, not fixed picks.
+
+| Working title | Leads | What connects the stations | Where to draw the line |
+| --- | ---: | --- | --- |
+| **From the Archives** | 32 | Start with KBRD’s cylinders and 78s, cross to Greek rebetiko on Rebetiko Sealabs, then explore Brazilian recordings at Rádio Batuta MPB. | Look for a collection, medium or preservation practice. Playing old hits isn’t enough. |
+| **Chip Music** | 19 | Hear what musicians made with limited hardware, from Pungas Radio’s Argentine tracker scene through CPC Scene Radio’s Amstrad competitions to SLAY Radio’s Commodore 64 remixes. | Neither a retro sound nor a connection to games is enough on its own. |
+| **Sounds of Brazil** | 43 | Move from samba and choro on Radio Viva O Samba to the accordion of Rádio Forró Ceará and the viola of Rádio Som da Viola. | Consider The Sounds of Brazil in the US. Don’t infer repertoire from a Brazilian address or a name like Radio Saudade. |
+| **Freeform** | 19 | Follow individual programmers’ choices on WFMU, Subcity Radio and WXYC. | A broad automated rotation doesn’t demonstrate presenter freedom. A schedule full of different shows can itself be the story. |
+| **Sound as Music** | 28 | Move from Modular Station’s instruments to CAMP Radio’s manipulated recordings and radio aporee’s sounds of real places. | Decide whether unaltered field recordings belong. A generic ambient label doesn’t establish experimentation. |
+| **Slow Mornings** | 21 | Test a path from Whisperings’ solo piano through Radio Art’s solo harp to the small ensembles and soft textures of Classic NL Mind Radio. | Listen across dayparts; one quiet show or the absence of speech doesn’t guarantee a gentle station. |
+| **Early Music** | 26 | Contrast Concertzender Oude Muziek’s Renaissance and Baroque repertoire with historic and modern organs on Positively Baroque. | Check for sustained depth beyond a general classical schedule and beyond several versions of the same repertoire. |
+
+Two broader searches need narrower questions. Salsa, cumbia, vallenato, bachata and merengue surfaced 50 cards. Rebetiko, laïko, Cretan music, sevdah and Anatolian traditions surfaced 18. Don’t turn either search into a geographic catch-all. Test a specific connection first: what does a collector’s salsa station offer alongside an all-vallenato feed? What can a Swedish sevdah station tell us about music carried abroad?
+
+**Count programs, not endpoints.** The first pass linked 127 cards in 56 possible same-channel groups. Three Groove Salad listings shouldn’t earn three places, but Groove Salad Classic has a distinct repertoire. Radio Caprice alone supplied 267 cards; check how many independent programming choices a shelf actually offers. Recount after identity resolution and any editorial repairs. Start by testing *From the Archives*, *Chip Music* and *Freeform*: each needs evidence that a genre filter alone can’t supply.
+
 ## How membership should work
 
 1. **Find plausible candidates.** Use the accepted cards, genres, descriptions, provenance and programming evidence. Look beyond exact tags so a cross-genre station or a station broadcasting from abroad can still surface. No additional searches.

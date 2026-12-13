@@ -790,6 +790,30 @@ ordered collection members. References use listening-card IDs and must resolve
 in the assembled preview. Network IDs come only from explicit assignments in
 `editorial/stations.toml`. None of these operations publishes a catalog.
 
+### Inspect a complete catalog
+
+After assembly, run these independent audits offline. They validate the frozen
+batches and write only under `data/pipeline/`. None changes cards or spends money.
+
+```sh
+uv run python -m tacet_radio.identity_review
+uv run python -m tacet_radio.artwork_review
+uv run python -m tacet_radio.repair
+```
+
+- `identity-review.json` groups likely alternate deliveries using bank evidence
+  or matching titles, descriptions and URLs. `identity-review.m3u8` plays the
+  groups in report order. Country and network conflicts and possible fallback
+  feeds warrant caution. These are comparisons, never transitive merges.
+- `artwork-review/overview.png` samples distinct decoded images that failed
+  the aspect check on cards without art. `manifest.json` maps the numbered
+  tiles to stations, sources and full sheets. Includes held drafts; consult the
+  latest manifest rather than globbing sheets left from previous runs.
+- `repair-plan.json` checks quote bindings for positive cases rejected at
+  verification and flags possible overlaps with accepted cards. Proposed titles
+  can be wrong. No rewrite or approval is performed; a repair would still require
+  exact feed attribution, durable facts and independent whole-card verification.
+
 ## Stage a local release candidate
 
 ```sh
