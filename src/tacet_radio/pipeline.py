@@ -66,7 +66,7 @@ def preview(results, view, inputs):
                          'content_type': copy['content_type'],
                          'homepage': inputs[k]['metadata_url'], 'source_ids': card['members'],
                          'urls': [s['url'] for s in streams], 'streams': [_stream_entry(s) for s in streams]})
-    return {'preview': True, 'genre_model': f'tacet-rec-{GENRE_VERSION}',
+    return {'preview': True, 'genre_model': GENRE_VERSION,
             'station_count': len(stations), 'stations': stations}
 
 

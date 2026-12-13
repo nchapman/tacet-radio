@@ -88,7 +88,7 @@ def test_preview_keeps_verified_alternates_and_drops_holds():
             'b': {'status': 'unknown'}}
     catalog = pipeline.preview(rows, {'a': card}, {'a': {'metadata_url': None}})
     assert catalog['station_count'] == 1
-    assert catalog['genre_model'] == 'tacet-rec-0.8.4'
+    assert catalog['genre_model'] == 'musicbrainz-top-100-2026-12-13'
     assert catalog['stations'][0]['name'] == 'Jazz One FM'
     assert catalog['stations'][0]['genres'] == ['jazz']
     assert catalog['stations'][0]['content_type'] == 'music'

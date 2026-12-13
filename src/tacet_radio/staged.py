@@ -56,7 +56,7 @@ SCHEMAS = {
 }
 
 
-GENRE_VERSION = '0.8.4'
+GENRE_VERSION = 'musicbrainz-top-100-2026-12-13'
 GENRES = [g['genre'] for g in json.loads(Path(__file__).with_name('radio-genres.json').read_text())]
 CARD_SCHEMA = schema(title=STRING, description=STRING,
                      genres={'type': 'array', 'items': {'type': 'string', 'enum': GENRES}},
@@ -68,8 +68,9 @@ Description: one or two short natural English sentences, aim for 130 characters,
 Lead with what listeners hear. Give a specific ongoing musical detail. No generic filler, praise,
 technical claims, transient tracks, episode numbers or sales copy. No need to repeat the title.
 Return an empty description if no durable musical distinction is supported.
-Genres: choose one primary genre from genre_ids for the feed's recurring music. Add a second
-only for a distinct, equally well-supported part of the programming. Do not pair a subgenre with
+Genres: choose up to three distinct IDs from genre_ids, primary first. Add a second or third
+only for a well-supported recurring part of the programming. Do not fill a quota. Do not use
+non-music for DJ links or music interviews. Do not pair a subgenre with
 its parent. Do not tag guests, one show or a single track. Use a supported broader genre if the
 exact style is absent, keeping distinctive terms in the description. Return [] if no label fits.
 Never infer music from station name, nationality, era or language. No duplicates.
@@ -120,7 +121,7 @@ def valid_card(card: Row) -> bool:
             and nonempty(card['description']) and len(card['description']) <= 200
             and all(s.isprintable() and s == s.strip() for s in (card['title'], card['description']))
             and card['content_type'] in ('music', 'mixed')
-            and isinstance(genres, list) and len(genres) <= 2
+            and isinstance(genres, list) and len(genres) <= 3
             and all(isinstance(g, str) and g in GENRES for g in genres)
             and len(set(genres)) == len(genres))
 

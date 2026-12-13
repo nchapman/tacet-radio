@@ -694,28 +694,18 @@ the complete proposal and original excerpts. Only approved cards reach the
 preview. `name` is the edited title, not the identity key. `music` includes
 DJs and music interviews; `mixed` indicates substantial additional nonmusic
 programming. This field is independent of each stream's MIME `content_type`.
-Use one primary genre and optionally one distinct secondary genre. No match
-is better than a guess. Keep specific terms outside the list in descriptions.
+Use up to three distinct genre names, primary first. No match is better than
+a guess. Keep specific terms outside the list in descriptions.
 
 ### Radio genre vocabulary
 
-`src/tacet_radio/radio-genres.json` pins 100 genres, their MusicBrainz IDs and
-net tag counts. Rebuild from the **Genres** section of [MusicBrainz popular
-tags](https://musicbrainz.org/tags) and the [official genre list](https://musicbrainz.org/genres)
-(snapshot 2026-12-13). Join by exact decoded name to both the official list
-and Tacet's genre IDs. Of 200 genre tags, 176 matched both. Exclude `comedy`
-(nonmusic for this catalog), sort by descending count then name and take 100.
-These are tag upvotes minus downvotes, not listener counts. Do not substitute
-`tacet-rec`'s `list_genres()` ranking: it counts tagged recordings in each
-bundle, with Spotify-derived genres as well as MusicBrainz tags. Only 55 of
-the full bundle's top 100 match the radio set. Keep MBIDs for provenance;
-station `genres` still contains the exact string IDs expected by Tacet.
-
-
-`src/tacet_radio/genres-0.8.4.json` is the unmodified `model/genre_ids.json`
-from Tacet's 0.8.4-mini bundle, byte-identical to lite and full (878 IDs,
-SHA-256 `1e431274d46e27fc26d036794df69b12de68abefc8cae17826c5f2b7a2082711`).
-The catalog records `genre_model: tacet-rec-0.8.4`. Standalone description
+`src/tacet_radio/radio-genres.json` pins the first 100 entries in the **Genres**
+section of [MusicBrainz popular tags](https://musicbrainz.org/tags?show_list=1)
+in displayed order (2026-12-13). Counts are tag upvotes minus downvotes, not
+listener counts. Join exact decoded names to the [official genre list](https://musicbrainz.org/genres)
+for MBIDs. Ignore **Other tags**. Do not filter against a recommender bundle.
+Station `genres` contains MusicBrainz names; the preview records
+`genre_model: musicbrainz-top-100-2026-12-13`. Standalone description
 benchmarks still use the original text-only prompts.
 
 Use one forward judgment. Only unknown or missing evidence gets a fallback:
@@ -747,7 +737,7 @@ is from intake, not a fresh release check. No automatic features or collections.
 - [x] Cache homepage evidence and request-keyed Gemini admission decisions.
 - [x] Bound intake redirects and playlist requests, cache measured audio and
       retain outage retries and alternate stream candidates.
-- [x] Write and verify titles, factual descriptions, content types and pinned tacet-rec genres together.
+- [x] Write and verify titles, factual descriptions, content types and pinned MusicBrainz genres together.
 - [ ] Cache artwork and require a recently verified playable stream for publication.
 - [ ] Reassess the 42 Tacet editorial picks, explicit network mappings and nine ordered
       collections. Validate references offline; never infer featured from source,
