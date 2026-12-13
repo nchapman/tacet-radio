@@ -597,6 +597,43 @@ Exclusively Roxette. Use disagreements for review, not automatic admission or
 exclusion. The second prompt was developed after inspecting the first results;
 these are correlated judgments, not a validation set. 297 calls cost $0.055744.
 
+### Calibrated selection
+
+`uv run python -m tacet_radio.selection --calibrate` replays a separate rubric
+on the same 120 cards, using the expanded evidence only. The same live flags
+and billing rules apply. Inspect `data/selection-calibrated.json`. Each judgment
+chooses one basis: distinctive repertoire or programming (either establishes a
+case), rotation alone, or unclear. The model must supply matching quotes to
+support a positive or routine verdict. It sees no previous votes or examples.
+
+Each card is presented in forward and reversed source order. Citation indices
+always refer to the original order. Identical inputs share a response and have
+`order_tested: false`; don't count those as replicated judgments. `positive`
+means case in both slots, `disputed` a case in only one, `routine` rotation in
+both and `unresolved` everything else. Even agreement doesn't validate claims.
+`external_citation` flags any off-site search citation, not whether a publisher
+is official. Review the matched text before using a result. No automatic cuts.
+
+First calibrated run: 237 distinct requests ($0.052908). Of 120 cards, 38
+were positive in two different orders, three positive with identical inputs,
+33 routine, 35 unresolved and 11 disputed. Of those 11, four flipped between
+positive and routine, two between positive and unknown, and five had a citation
+or output failure in one order. KVMR, for example, drew two programming votes
+but one failed quote matching. Seven of the 41 positives cited off-site search
+material. Rainwave Game still risks inheriting general Rainwave programming.
+
+Diagnostic examples chosen from the earlier results (not blind accuracy):
+
+| Source ID prefixes after `rb-` | Programming question | Listener question | Calibrated positive |
+| --- | ---: | ---: | ---: |
+| Specialist repertoire: `4f852685 d4785f98 51865760 d45e9ce7 984e3d88` | 1/5 | 5/5 | 5/5 |
+| Programming: `962de667 54be2ed6 01666630 8db50028 2cfc870b 7e97b469 c4292112` | 6/7 | 7/7 | 6/7 |
+| Artist/composer rotation: `fdff9f81 a63f7f42 1ff42701 57228a8f 5daf12cb 31eff943` | 0/6 | 6/6 | 0/6 |
+| Broad formats: `962b764a 0d25895a d291233b b0440b72` | 0/4 | 0/4 | 0/4 |
+
+The older questions each used one ordering. This experiment changes both the
+rubric and the decision rule. No catalog-wide yield or accuracy is implied.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.

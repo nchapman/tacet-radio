@@ -47,6 +47,36 @@ def test_unknown_is_not_a_negative_assessment():
         assert selection.assess({**output, 'verdict': vote}, SOURCES, 2, {})['verdict'] == 'invalid'
 
 
+@pytest.mark.parametrize('basis, verdict', [('programming', 'case'), ('repertoire', 'case'), ('rotation', 'routine')])
+def test_reversing_excerpts_preserves_original_source_attribution(basis, verdict):
+    output = {'basis': basis, 'reason': 'Local sessions', 'citations': judgment(0)['citations']}
+    sites = {SOURCES[1]['url']: False}
+    result = selection.calibrated_decision(output, SOURCES, 1, sites, True)
+    assert result['verdict'] == verdict
+    assert result['citations'][0]['index'] == 1
+    assert result['citations'][0]['origin'] == 'off_site'
+    assert selection.calibrated_decision(output, SOURCES, 1, sites, False)['verdict'] == 'unmatched'
+
+
+def test_calibration_changes_only_source_order_between_requests():
+    forward = selection.request_for('Radio', SOURCES, selection.CALIBRATED)
+    reverse = selection.request_for('Radio', SOURCES[::-1], selection.CALIBRATED)
+    assert forward['messages'][0] == reverse['messages'][0]
+    assert forward['response_format'] == reverse['response_format']
+    assert 'basis' in forward['response_format']['json_schema']['schema']['required']
+    excerpts = [json.loads(req['messages'][1]['content'])['excerpts'] for req in (forward, reverse)]
+    assert excerpts[0]['0'] == excerpts[1]['1'] == SOURCES[0]['text']
+    assert excerpts[0]['1'] == excerpts[1]['0'] == SOURCES[1]['text']
+
+
+def test_reused_input_is_not_a_second_order_test():
+    decision = {'verdict': 'case', 'request': 'identical', 'citations': [{'origin': 'off_site'}]}
+    result = selection.compare_orders(decision, decision)
+    assert result == {'outcome': 'positive', 'order_tested': False, 'external_citation': True}
+    assert selection.compare_orders(decision, {'verdict': 'unknown', 'request': 'other'})['outcome'] == 'disputed'
+    assert selection.compare_orders({'verdict': 'routine'}, {'verdict': 'invalid'})['outcome'] == 'unresolved'
+
+
 def test_blind_comparison_replays_without_repaying_or_leaking_prior_decisions(monkeypatch, tmp_path):
     monkeypatch.setattr(enrich, 'CACHE', tmp_path)
     sent = []
