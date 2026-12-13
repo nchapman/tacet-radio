@@ -1,0 +1,213 @@
+# Explicit broadcast identities. These are candidates, not endorsements.
+[holds]
+14d247c7-bc78-431d-9d59-0d2559042428 = "Windsor label points to Toronto's ES_R1ETR feed; verify before use."
+
+[stations.cbc-radio-one-toronto]
+name = "CBC Radio One Toronto"
+network_id = "cbc"
+uuids = ["147a830e-fbc3-4260-9504-6dcc62530923", "76b52e19-fe98-4a68-a6fe-a6e82cf866fd", "4bb85759-d22b-433b-b256-29ad8a6e9ecd"]
+
+[stations.cbc-radio-one-calgary]
+name = "CBC Radio One Calgary"
+network_id = "cbc"
+uuids = ["964fb436-21c5-4729-8958-fe5991b81dfd", "ba0e78fd-378d-40bf-8d1b-830c45942659", "10b49c6f-8377-4dd6-bd3e-a793982fbeb4"]
+
+[stations.cbc-radio-one-vancouver]
+name = "CBC Radio One Vancouver"
+network_id = "cbc"
+uuids = ["dff9392e-26ba-4874-af56-5e4ddbefc270", "a434678c-3198-4293-9819-707b183c0215"]
+
+[stations.cbc-radio-one-ottawa]
+name = "CBC Radio One Ottawa"
+network_id = "cbc"
+uuids = ["281573ae-410a-480c-9963-b9e0e25efc6b", "6b5949de-b9ea-4aa1-af15-17dbd30b1b19"]
+
+[stations.cbc-radio-one-halifax]
+name = "CBC Radio One Halifax"
+network_id = "cbc"
+uuids = ["55a332f3-125a-4de8-ad01-657786f3a065", "84924e50-0be6-4b4b-a4e8-b6151840e226"]
+
+[stations.cbc-radio-one-kelowna]
+name = "CBC Radio One Kelowna"
+network_id = "cbc"
+uuids = ["fa813c38-5cb3-4cdc-9ef9-c5e1515da5ac", "69289654-5fc2-428d-a958-267ebe3d5f72"]
+
+[stations.cbc-radio-one-london]
+name = "CBC Radio One London"
+network_id = "cbc"
+uuids = ["f1dfbfad-9442-428c-9228-57c7d490e431", "c915523e-20e0-4aa5-827c-d65feb6a5924"]
+
+[stations.cbc-radio-one-montreal]
+name = "CBC Radio One Montréal"
+network_id = "cbc"
+uuids = ["45e6119b-cec2-4563-b65e-3b2755d37760", "95c2beb2-7c97-435c-b2e8-0cafcbae1d37"]
+
+[stations.cbc-radio-one-saskatoon]
+name = "CBC Radio One Saskatoon"
+network_id = "cbc"
+uuids = ["48c69118-cff4-42d6-aacb-989d4d4c9761", "5989f586-8bf8-4868-a8b5-72de82248180"]
+
+[stations.cbc-radio-one-happy-valley-goose-bay]
+name = "CBC Radio One Happy Valley-Goose Bay"
+network_id = "cbc"
+uuids = ["3d7dab1e-a89d-468b-ac17-6d275403552b", "b16c317c-2c9f-4d09-b075-d09b37a14c67"]
+
+[stations.cbc-radio-one-windsor]
+name = "CBC Radio One Windsor"
+network_id = "cbc"
+uuids = ["1a9e381f-2778-4644-92d9-ac8e69ef6f74", "fa76f5a4-0937-4158-a2bd-18ae303af1cb", "14d247c7-bc78-431d-9d59-0d2559042428"]
+
+[stations.cbc-music-eastern]
+name = "CBC Music Eastern"
+network_id = "cbc"
+uuids = ["b4bbf2be-d132-43d8-a094-d6fabf82a966", "278df5f8-6b73-4254-a8df-07c62e07da8b"]
+
+[stations.cbc-music-atlantic]
+name = "CBC Music Atlantic"
+network_id = "cbc"
+uuids = ["d1607c3b-ae1c-475e-91a4-1567f5af09e3", "c05db957-7211-45d5-bdb2-a079ea03d32b", "2c73ee77-c681-42b2-b2c4-ccb8712ab9da"]
+
+[stations.cbc-music-central]
+name = "CBC Music Central"
+network_id = "cbc"
+uuids = ["f1e32545-f010-478e-9970-8760701b8b90", "fa3028e4-62c8-4566-a02c-1fcd9ba3d3ad"]
+
+[stations.cbc-music-pacific]
+name = "CBC Music Pacific"
+network_id = "cbc"
+uuids = ["7bd49802-0b1f-48cd-8f9b-d98a4d627c0b", "e3cebe3a-feaf-4f15-955f-3efbf9b8e6e0"]
+
+[stations.cbc-music-mountain]
+name = "CBC Music Mountain"
+network_id = "cbc"
+uuids = ["1d86737b-bf6f-41f2-bd52-cd29d4a73688"]
+
+[stations.cbc-north-iqaluit]
+name = "CBC North Iqaluit"
+network_id = "cbc"
+uuids = ["e03db9c8-dc8f-4334-97c1-56e94a4abaae"]
+
+[stations.cbc-radio-one-barrie]
+name = "CBC Radio One Barrie"
+network_id = "cbc"
+uuids = ["1b7774bb-0095-4627-98b9-549200b7cfbb"]
+
+[stations.cbc-radio-one-charlottetown]
+name = "CBC Radio One Charlottetown"
+network_id = "cbc"
+uuids = ["4dc297d4-0af1-48cc-8912-00f300fa0ca4"]
+
+[stations.cbc-radio-one-corner-brook]
+name = "CBC Radio One Corner Brook"
+network_id = "cbc"
+uuids = ["e3f671c4-2987-425e-bf05-9445dcbfc83c"]
+
+[stations.cbc-radio-one-fredericton]
+name = "CBC Radio One Fredericton"
+network_id = "cbc"
+uuids = ["5cb1b0de-ecb6-4254-8369-4bb0d56c014e"]
+
+[stations.cbc-radio-one-grand-falls-windsor]
+name = "CBC Radio One Grand Falls-Windsor"
+network_id = "cbc"
+uuids = ["cf01c7e4-640a-4871-9518-a5155206c84a"]
+
+[stations.cbc-radio-one-inuvik]
+name = "CBC Radio One Inuvik"
+network_id = "cbc"
+uuids = ["e0eecbf7-1d4a-4490-b9dc-8a7ef419a284"]
+
+[stations.cbc-radio-one-kamloops]
+name = "CBC Radio One Kamloops"
+network_id = "cbc"
+uuids = ["387a2ff2-a558-4123-b19f-7cc5545ebb9d"]
+
+[stations.cbc-radio-one-kingston]
+name = "CBC Radio One Kingston"
+network_id = "cbc"
+uuids = ["88912e94-951a-4558-b1e5-024c9a033742"]
+
+[stations.cbc-radio-one-kitchener-waterloo]
+name = "CBC Radio One Kitchener-Waterloo"
+network_id = "cbc"
+uuids = ["96a7a398-ee75-4f06-bfbc-3a0f6d15bace"]
+
+[stations.cbc-radio-one-moncton]
+name = "CBC Radio One Moncton"
+network_id = "cbc"
+uuids = ["09af4773-c409-4ee9-a461-d345b1ac71cc"]
+
+[stations.cbc-radio-one-nord-quebec]
+name = "CBC Radio One Nord Quebec"
+network_id = "cbc"
+uuids = ["e330ee1c-9a29-4cc7-a998-000cd12e1cd4"]
+
+[stations.cbc-radio-one-peterborough]
+name = "CBC Radio One Peterborough"
+network_id = "cbc"
+uuids = ["ce910b20-8e25-4e68-b125-d2ea58db4e5e"]
+
+[stations.cbc-radio-one-prince-george]
+name = "CBC Radio One Prince George"
+network_id = "cbc"
+uuids = ["a217c189-5124-48ea-a1b1-606766141ea1"]
+
+[stations.cbc-radio-one-quebec-city]
+name = "CBC Radio One Québec City"
+network_id = "cbc"
+uuids = ["c4760826-f845-4a29-985c-3e25849a5c6a"]
+
+[stations.cbc-radio-one-regina]
+name = "CBC Radio One Regina"
+network_id = "cbc"
+uuids = ["e6be7ded-c648-49e1-b0ee-501bac3bb035"]
+
+[stations.cbc-radio-one-saint-john]
+name = "CBC Radio One Saint John"
+network_id = "cbc"
+uuids = ["5a3e8682-ffbf-4cde-8b06-f8a7c6466a05"]
+
+[stations.cbc-radio-one-st-johns]
+name = "CBC Radio One St. John's"
+network_id = "cbc"
+uuids = ["0ae5f121-52b4-4f0f-aa38-12f605f3a1e7"]
+
+[stations.cbc-radio-one-sudbury]
+name = "CBC Radio One Sudbury"
+network_id = "cbc"
+uuids = ["9b55a8d7-17f8-48b7-85ce-43f5e5c1fa47"]
+
+[stations.cbc-radio-one-sydney]
+name = "CBC Radio One Sydney"
+network_id = "cbc"
+uuids = ["2d626d4c-49ff-4db4-9cab-ec7c9e814756"]
+
+[stations.cbc-radio-one-thunder-bay]
+name = "CBC Radio One Thunder Bay"
+network_id = "cbc"
+uuids = ["30370b80-7811-410f-bfaf-6d705e529c49"]
+
+[stations.cbc-radio-one-victoria]
+name = "CBC Radio One Victoria"
+network_id = "cbc"
+uuids = ["33408a3b-5af4-4d50-9dcb-1860cca8aad5"]
+
+[stations.cbc-radio-one-whitehorse]
+name = "CBC Radio One Whitehorse"
+network_id = "cbc"
+uuids = ["3deeacd6-f25f-4c65-aaf2-408f28cb46bb"]
+
+[stations.cbc-radio-one-winnipeg]
+name = "CBC Radio One Winnipeg"
+network_id = "cbc"
+uuids = ["462202cd-e2b2-482a-80a5-04a2a71eb3c5"]
+
+[stations.cbc-radio-one-yellowknife]
+name = "CBC Radio One Yellowknife"
+network_id = "cbc"
+uuids = ["b9b23213-bba1-4ea3-86f6-e1fd57822a0a"]
+
+[stations.cbc-radio-one-edmonton]
+name = "CBC Radio One Edmonton"
+network_id = "cbc"
+uuids = ["e9e2c2ac-1916-4f2e-a7ba-a3669bea3bcd"]

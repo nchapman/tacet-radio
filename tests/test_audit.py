@@ -1,6 +1,7 @@
 import pytest
 
-from tacet_radio.audit import audit, hold_reason
+from tacet_radio.audit import audit, main
+from tacet_radio.intake import hold_reason
 
 
 def listing(uuid, **fields):
@@ -30,7 +31,7 @@ def station(id, uuid=None, *urls):
     ({'codec': 'MP3', 'bitrate': 0}, None),
 ])
 def test_first_reason_to_defer(fields, reason):
-    assert hold_reason(listing('a', **fields)) == reason
+    assert hold_reason(listing('a', **fields), defer_low_mp3=True) == reason
 
 
 def test_compare_policies_without_merging_regional_services():
@@ -63,6 +64,15 @@ def test_sparse_rows_do_not_discard_usable_listings():
     assert result['held_counts'] == {'missing_uuid': 1}
     assert result['candidates']['kbps'] == {'unknown': 1}
     assert result['candidates']['missing']['languagecodes'] == 1
+
+
+def test_fetch_cannot_overwrite_default_catalog_without_comparison(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr('sys.argv', ['audit', '--fetch', 'data/catalog.json'])
+    monkeypatch.setattr('tacet_radio.audit.RadioBrowserClient', lambda: pytest.fail('unexpected fetch'))
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
 
 
 def test_empty_snapshot_does_not_claim_filter_losses():
