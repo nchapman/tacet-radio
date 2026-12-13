@@ -204,11 +204,12 @@ def batch_paths():
                   key=lambda p: int(p.stem.split('-')[0]))
 
 
-def load(batches, partial):
+def load(batches, partial, *, decisions=None):
     paths = batches or batch_paths()
     frozen = checkpoints.fingerprint()
     view = json.loads(Path('data/listening.json').read_text())
-    decisions = tomllib.loads(Path('editorial/catalog.toml').read_text())
+    if decisions is None:
+        decisions = tomllib.loads(Path('editorial/catalog.toml').read_text())
     identities = tomllib.loads(Path('editorial/stations.toml').read_text())['stations']
     channels = json.loads(Path('data/banks.json').read_text())['channels']
     banks = {member: key for key, channel in channels.items() for member in channel['members']}

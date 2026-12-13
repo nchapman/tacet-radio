@@ -61,7 +61,7 @@ def cached_keys():
             {p.stem for p in search.CACHE.glob('*.attempt')})
 
 
-def record(start, end, before, batch, inputs):
+def usage_since(before):
     # Account for completed in-flight requests even if a sibling failed mid-batch.
     models, searches = cached_keys()
     new_models, new_searches = models - before[0], searches - before[1]
@@ -72,9 +72,13 @@ def record(start, end, before, batch, inputs):
             costs.append(enrich.reported_cost(answer, {}))
         except (ValueError, OSError, RecursionError):
             uncertain.append(key)
-    entry = {'at': datetime.now(timezone.utc).isoformat(), 'inputs': inputs, 'start': start, 'end': end,
-             'complete': batch is not None, 'router_usd': math.fsum(costs), 'unknown_billing': uncertain,
-             'router_new': len(new_models), 'search_attempts': len(new_searches)}
+    return {'at': datetime.now(timezone.utc).isoformat(), 'router_usd': math.fsum(costs),
+            'unknown_billing': uncertain, 'router_new': len(new_models), 'search_attempts': len(new_searches)}, new_searches
+
+
+def record(start, end, before, batch, inputs):
+    entry, new_searches = usage_since(before)
+    entry.update(inputs=inputs, start=start, end=end, complete=batch is not None)
     if batch is not None:
         rows = batch['rows'].values()
         calls = {r[field]['request'] for r in rows for field in ('initial', 'selection')

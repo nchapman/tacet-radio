@@ -17,6 +17,16 @@ def test_channel_evidence_keeps_only_accepted_renditions_not_sibling_or_missing_
     assert group['warnings'] == []
 
 
+def test_same_site_reordered_frequency_titles_are_leads_but_not_sibling_feeds():
+    cards = [card('a', 'WWOZ 90.7 New Orleans'), card('b', 'WWOZ New Orleans 90.7 FM'),
+             card('c', 'WWOZ New Orleans 90.7 FM HD2'), card('d', 'New Orleans WWOZ 90.7')]
+    cards[0]['homepage'] = 'http://example.org/'
+    cards[-1]['homepage'] = 'https://different.example.org/'
+    group, = review(cards, {'channels': {}})
+    assert group['members'] == ['a', 'b']
+    assert group['evidence'][0]['kind'] == 'frequency_title'
+
+
 def test_matches_are_not_transitive_and_conflicting_provenance_is_visible():
     cards = [card('a', 'Whisperings: Solo Piano Radio'), card('b', 'Whisperings Solo Piano', 'shared'),
              card('c', 'Another program', 'shared', country='GB')]

@@ -37,6 +37,12 @@ def review(stations, banks):
         title = title_key(card['name'])
         if title:
             index['title', title].append(key)
+        # Dial position and city may trade places in otherwise identical titles.
+        home = card.get('homepage')
+        if home and re.search(r'\b\d{2,3}\.\d\b', card['name']):
+            words = re.findall(r'\d+\.\d+|\w+', card['name'].casefold())
+            site = home.removeprefix('https://').removeprefix('http://').rstrip('/')
+            index['frequency_title', site + ' ' + ' '.join(sorted(w for w in words if w != 'fm'))].append(key)
         index['description', card['description'].casefold()].append(key)
         for url in set(card['urls']):
             index['stream', url].append(key)

@@ -814,17 +814,54 @@ uv run python -m tacet_radio.repair
   can be wrong. No rewrite or approval is performed; a repair would still require
   exact feed attribution, durable facts and independent whole-card verification.
 
+### Refine the full catalog
+
+```sh
+# Paid: one correction for each eligible rejected card, followed by blind verification.
+uv run --env-file .env python -m tacet_radio.refine --live --budget 1 --router-workers 32
+# Replay entirely from local evidence, completions and PNGs.
+uv run python -m tacet_radio.refine
+```
+
+Refinement is separate from the first-pass preview. It requires all numbered
+batches and checks for overlap against the original approved cards before
+editorial holds. A positive musical decision, identified feed, quote-bound facts,
+valid failed card and verifier explanation are prerequisites, not approval. The
+writer sees the failure and original evidence. The same whole-card verifier sees
+only the proposed replacement and original excerpts. There is no shortening,
+second correction or new search. Live mode also fetches artwork for newly
+approved stations. `repair-usage.jsonl` logs model work separately; the stop
+threshold applies between worker groups as in production. Preserve the caches
+and reservations. Offline replay fails on missing calls or artwork records.
+
+Editorial decisions apply to the combined cards. Only missing logos are
+reconsidered, using transparent, flat-color candidates with limited aspect
+ratios, without cropping or stretching. Only corroborated channel-bank groups
+can combine. Conflicting known regions, networks, possible fallback feeds and
+multiple protected picks prevent consolidation. Alternate URLs and original
+source IDs survive. Matching names or similar music alone never qualify.
+
+Under `data/pipeline/`, `catalog-refined.json` is the revised preview,
+`refinement.json` records repair outcomes, suppressed overlaps, recovered logos,
+retired IDs, genre flags and remaining identity leads, and `repaired.m3u8`
+queues surviving repaired cards. `refined-identity.m3u8` follows the remaining
+identity groups in report order, including same-site reordered FM frequency
+titles. These weaker matches are never merged automatically. Original batches
+and previews stay untouched.
+
 ## Stage a local release candidate
 
 ```sh
 # A partial build is for integration testing only. Use a new output directory.
 uv run python -m tacet_radio.release --partial --live --output data/preview-v4
-# Full coverage required; reuse final playback checks from the last 24 hours.
-uv run python -m tacet_radio.release --output data/release-candidate
+# Full coverage required; replay refinements offline, refresh playback only.
+uv run python -m tacet_radio.release --refined --live --output data/release-candidate
+# Omit --live to reuse final playback checks from the last 24 hours.
 ```
 
 Both commands reassemble numbered batches and editorial decisions locally;
-optional positional batch paths work as for `assemble`. `--live` rechecks all
+optional positional batch paths work as for `assemble` except with `--refined`,
+which always replays the complete default batch set. `--live` rechecks all
 preview streams using bounded fetches and local ffprobe, without paid calls.
 Final results live in `.cache/release-checks-v1`, separate from intake. Missing,
 expired, future or mismatched checks block staging. Failed streams are omitted;

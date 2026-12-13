@@ -198,12 +198,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true', help='refresh all final stream checks, no model calls')
     parser.add_argument('--partial', action='store_true', help='allow an incomplete preview only')
+    parser.add_argument('--refined', action='store_true', help='offline replay of complete repaired and consolidated cards')
     parser.add_argument('--output', required=True, type=Path, help='new local directory; also writes <output>.v1.zip')
     parser.add_argument('batches', nargs='*', type=Path)
     args = parser.parse_args()
     if any(p.exists() or p.is_symlink() for p in (args.output, archive_path(args.output))):
         parser.error('Output directory and archive must not exist')
-    preview, _, _ = assemble.load(args.batches, args.partial)
+    if args.refined:
+        if args.partial or args.batches:
+            parser.error('--refined requires the full default batch set')
+        from . import checkpoints, refine
+        # Release --live is playback only. Never authorize paid repairs here.
+        with checkpoints.exclusive():
+            preview, _, _ = refine.build()
+    else:
+        preview, _, _ = assemble.load(args.batches, args.partial)
     options = {s['id']: dict.fromkeys(s['urls'], s['id']) for s in preview['stations']}
     checks = verify.verify(options, fetch=harvest.fetch if args.live else None, refresh=args.live, cache=CACHE)
     catalog, collections, unavailable = build(preview, checks, harvest.candidates(), datetime.now(timezone.utc))
