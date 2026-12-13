@@ -744,6 +744,29 @@ up to three `#RRGGBB` swatches by coverage, ignoring pixels below half opacity,
 merging similar shades and omitting groups under 1%. No artwork means `[]`.
 These are source colors, not guaranteed accessible foreground/background pairs.
 
+## Assemble and curate offline
+
+Run `uv run python -m tacet_radio.assemble --partial` while working through
+batches. Omit `--partial` to require full coverage. By default the command
+reads numbered `data/pipeline/` batches in numeric order; alternatively pass
+ordered paths explicitly. Batches must cover a contiguous prefix starting at
+zero, with matching listening snapshot and genre version. Replay older batches
+with `pipeline` to populate provenance. The command checks draft projections,
+source IDs, stream alternatives and artwork hashes. No network calls.
+
+- `data/pipeline/catalog-preview.json` combines verified drafts, not evidence.
+  `complete` means coverage of the working listening order, not release approval.
+- `data/pipeline/curation.json` records coverage, holds and comparison groups
+  by channel bank identity, shared stream, primary genre or overlapping genre
+  pair. These groups never choose a winner or confer featured status.
+- `data/pipeline/comparisons.m3u8` queues each matched station once. Keep
+  listening for later; tags alone cannot establish redundant programming.
+
+Edit `editorial/catalog.toml` for holds with reasons, ordered featured IDs and
+ordered collection members. References use listening-card IDs and must resolve
+in the assembled preview. Network IDs come only from explicit assignments in
+`editorial/stations.toml`. None of these operations publishes a catalog.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.

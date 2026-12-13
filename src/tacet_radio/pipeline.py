@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 from .catalog import _stream_entry
+from .editorial import digest
 from .enrich import sources
 from .listening import listening_order
 from .logos import attach
@@ -47,7 +48,8 @@ def select_and_describe(inputs, view, router, parallel, budget, limit):
         if k in audit:
             result.update(search=audit[k], initial=first['rows'][k]['forward'])
         if k in drafts:
-            result.update(description_run=drafts[k], status=drafts[k]['status'])
+            result.update(description_run=drafts[k], status=drafts[k]['status'],
+                          homepage=inputs[k]['metadata_url'])
         results[k] = result
     return results
 
@@ -98,7 +100,8 @@ def main():
     print(sum(bool(s['artwork']) for s in catalog['stations']), 'stations with artwork')
     path = Path('data/pipeline') / f'{args.offset}-{args.offset + len(keys)}.json'
     path.parent.mkdir(parents=True, exist_ok=True)
-    write_json_atomic(path, {'rows': results, 'catalog': catalog})
+    write_json_atomic(path, {'offset': args.offset, 'snapshot': digest(view),
+                             'rows': results, 'catalog': catalog})
     print(path, Counter(r['status'] for r in results.values()))
 
 

@@ -1,0 +1,8 @@
+# Use listening-card IDs. Only explicit picks appear in featured, in this order.
+featured = []
+
+# Station ID = reason to defer. A hold does not delete evidence or stream alternatives.
+[holds]
+
+# Collection ID = ordered list of station IDs. Membership never implies featured.
+[collections]
