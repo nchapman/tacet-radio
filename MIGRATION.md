@@ -526,6 +526,44 @@ Persian, Iraqi and Kurdish-region repertoire; radiorara's verifier acknowledged
 three specific programs but dismissed the summary as generic. Revisit these
 tradeoffs before scaling. Do not convert a description hold into exclusion.
 
+## Parallel Fast fallback experiment
+
+After both staged runs, `uv run python -m tacet_radio.search` replays only the
+non-draft rows using `.cache/parallel-fast-v1/` and the existing DeepSeek cache.
+For live requests:
+
+```sh
+uv run --env-file .env python -m tacet_radio.search --live --limit 75 --budget 0.10
+```
+
+`PARALLEL_API_KEY` and `OPENROUTER_API_KEY` are required for live use. The
+[Search API](https://docs.parallel.ai/api-reference/search/search) receives
+station name, reported country and homepage domain, not stream URLs. One `fast`
+request per distinct query set, up to ten results. `--limit` is a preflight
+ceiling on uncached Parallel requests, **not** a DeepSeek limit. Up to four
+searches can be in flight when a failure stops submission. Check billing before
+resuming interrupted paid calls. `--budget` applies only to new OpenRouter calls
+as in `staged`. Up to four search excerpts (1,600 characters each, listed site
+first) augment, not replace, existing evidence. They go to DeepSeek under the
+same staged prompts. No search result URL is fetched by the local crawler.
+
+`data/search-enrichment.json` is separate from the baseline and catalog. Check
+`search` for IDs, timings, warnings and URL provenance. `citation_origin` marks
+whether extracted quotes already appeared in the original excerpts, new quotes
+came only from the listed site or its subdomains, or at least one new quote
+came from elsewhere. This tests text overlap, not novelty of facts, publisher
+ownership or support for every claim. Treat off-site material as research leads.
+
+On 75 holds out of 120 cards, 75 searches returned 750 results (median request
+0.566 s; one long query truncated). At the [listed Fast rate](https://docs.parallel.ai/getting-started/pricing)
+of $1 per 1,000 searches this is $0.075 plus $0.037114 new DeepSeek spend.
+33 drafts passed the model checks; 42 remained held. Eight drafts cited new
+same-site text, including SikhNet's mixed Gurbani channel and Ella Radio's
+Classic Jazz page. Four cited only previously available text. The other 21
+need outside-source review, including two earlier wrong-feed cases (Miss 104
+and Vanavil ARR). Rainwave Game illustrates the danger: the external evidence
+names Rainwave generally, not necessarily its Game stream. No automatic release.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.
