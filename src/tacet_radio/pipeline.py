@@ -9,6 +9,7 @@ from pathlib import Path
 from .catalog import _stream_entry
 from .enrich import sources
 from .listening import listening_order
+from .logos import attach
 from .research import gather
 from .search import augment
 from .selection import experiment
@@ -73,6 +74,7 @@ def preview(results, view, inputs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true', help='fetch pages and purchase uncached calls')
+    parser.add_argument('--fetch-artwork', action='store_true', help='allow artwork downloads without paid calls')
     parser.add_argument('--offset', type=int, default=0)
     parser.add_argument('--count', type=int, default=32)
     parser.add_argument('--limit', type=int, default=32, help='maximum new Fast searches')
@@ -92,6 +94,8 @@ def main():
     inputs = gather(dict.fromkeys(keys, 'catalog'), view, shortlist, args.live)
     results = select_and_describe(inputs, view, router, parallel, args.budget, args.limit)
     catalog = preview(results, view, inputs)
+    attach(catalog, results, args.live or args.fetch_artwork)
+    print(sum(bool(s['artwork']) for s in catalog['stations']), 'stations with artwork')
     path = Path('data/pipeline') / f'{args.offset}-{args.offset + len(keys)}.json'
     path.parent.mkdir(parents=True, exist_ok=True)
     write_json_atomic(path, {'rows': results, 'catalog': catalog})

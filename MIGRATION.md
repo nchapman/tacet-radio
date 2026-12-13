@@ -723,6 +723,27 @@ This does not change `catalog.json`. Drafts still need editorial review,
 including technical claims and incidental track references. Stream verification
 is from intake, not a fresh release check. No automatic features or collections.
 
+### Preview artwork and colors
+
+`--live` includes artwork downloads. Use `uv run python -m tacet_radio.pipeline
+--fetch-artwork --limit 0` to permit only image downloads on an otherwise
+cached batch. No new station searches. `data/registry.sqlite` supplies the first
+usable listing favicon URL and `data/homepages.json` the first Open Graph URL
+per station. The public-only downloader deduplicates URLs. Results including
+failures are cached in `.cache/radio-art-v1/`. Keep `data/pipeline/artwork/`
+with the preview; offline replay checks asset hashes.
+
+JPEG, PNG, WebP, GIF and ICO inputs are bounded to 3 MiB and 12 MP. Skip tiny
+or blank images. Store static, metadata-stripped PNGs up to 512 px, retaining
+aspect ratio and transparency. Prefer larger near-square art (resolution bonus
+caps at 256 px, then prefer the listing icon). The per-row audit keeps rejected
+banners and source URLs for review. Shape is not proof of station identity.
+
+`artwork` is a relative content-addressed path or null. `artwork_colors` holds
+up to three `#RRGGBB` swatches by coverage, ignoring pixels below half opacity,
+merging similar shades and omitting groups under 1%. No artwork means `[]`.
+These are source colors, not guaranteed accessible foreground/background pairs.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.
@@ -738,7 +759,8 @@ is from intake, not a fresh release check. No automatic features or collections.
 - [x] Bound intake redirects and playlist requests, cache measured audio and
       retain outage retries and alternate stream candidates.
 - [x] Write and verify titles, factual descriptions, content types and pinned MusicBrainz genres together.
-- [ ] Cache artwork and require a recently verified playable stream for publication.
+- [x] Cache preview artwork and extract dominant colors.
+- [ ] Require a recently verified playable stream for publication.
 - [ ] Reassess the 42 Tacet editorial picks, explicit network mappings and nine ordered
       collections. Validate references offline; never infer featured from source,
       network or collection membership.
