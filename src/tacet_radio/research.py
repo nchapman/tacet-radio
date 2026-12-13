@@ -125,13 +125,23 @@ def holdout(view: Row, shortlist: Row, pilot: set[str], original: Row) -> Row:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true')
-    parser.add_argument('--holdout', action='store_true', help='next 10 per stratum for staged evaluation')
+    samples = parser.add_mutually_exclusive_group()
+    samples.add_argument('--holdout', action='store_true', help='next 10 per stratum for staged evaluation')
+    samples.add_argument('--fresh', action='store_true', help='next 20 per stratum for selection validation')
     args = parser.parse_args()
     view = json.loads(Path('data/listening.json').read_text())
     shortlist = json.loads(Path('data/shortlist.json').read_text())
     pilot = tomllib.loads(Path('editorial/description-pilot.toml').read_text())
     output = Path('data/research.json')
-    if args.holdout:
+    if args.fresh:
+        original = json.loads(output.read_text())
+        second = holdout(view, shortlist, set(pilot), original)
+        if set(second) != set(json.loads(Path('data/research-holdout.json').read_text())):
+            raise ValueError('Rebuild research holdout before selecting fresh stations')
+        excluded = set(pilot).union(*(view[k]['members'] for k in original.keys() | second.keys()))
+        sample = select(view, shortlist, excluded, 20)
+        output = Path('data/research-fresh.json')
+    elif args.holdout:
         sample = holdout(view, shortlist, set(pilot), json.loads(output.read_text()))
         output = Path('data/research-holdout.json')
     else:

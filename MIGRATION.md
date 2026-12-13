@@ -634,6 +634,43 @@ Diagnostic examples chosen from the earlier results (not blind accuracy):
 The older questions each used one ordering. This experiment changes both the
 rubric and the decision rule. No catalog-wide yield or accuracy is implied.
 
+### Fresh selection and comparative pilot
+
+After the calibrated run, use `uv run python -m tacet_radio.research --fresh`
+then `uv run python -m tacet_radio.validation` for offline replay. For new
+pages add `--live` to research. For paid calls use `uv run --env-file .env
+python -m tacet_radio.validation --live --limit 20 --budget .06`. The limit
+counts new Fast searches; the USD stop threshold applies only to OpenRouter.
+`data/selection-fresh.json` retains the inputs and judgments. No description
+is generated. The next 20 cards per metadata stratum exclude earlier pilot
+and benchmark members, not entire networks. Search only when neither metadata
+nor page excerpts have text; this is not the earlier description-hold fallback.
+Do not interpret differences in yield as a change in accuracy.
+
+First fresh run: nine cards needed search, 112 distinct DeepSeek calls
+($0.014458 excluding search). All 14 positives had two source orders. Six
+were disputed, 13 routine and 27 unresolved. Unresolved counts were 13/20
+with reused metadata, 10/20 absent and 4/20 unique. Tejano Vive supplied a
+login page; Radio Art – Didgeridoo supplied platform text. Both bypassed
+search. Test targeted fallback on such holds before scaling, not a new rubric.
+
+Compare by listening purpose, not genre alone. Check matched excerpts and
+feed identity. Look for a specific musical loss in each direction. If neither
+station has a demonstrated advantage, hold for listening rather than using
+website quality as a proxy. Examples from `selection-calibrated.json`:
+
+- Fresh `d817adf7` ETX.FM presents complete albums from one collective;
+  `13a1551a` RAVE//CTRL has live DJ sets and specialist mixes. Both are
+  electronic, but one offers sustained album listening and the other mixing.
+- `962de667` WWFM's pre-Bach exploration and `7e97b469` WUFT's full-length works
+  and studio performances give distinct reasons to keep both in consideration.
+- `19f2577d` Starpoint has a UK soul chart and lovers rock; `3892cc14` Solar
+  explicitly covers underplayed modern soul, reissues and unreleased material.
+  Check how often those differences are audible before choosing both.
+- `4f852685` Böhmisch-Mährische Blasmusik and `9eeb4249` Schwany 4 have
+  substantial repertoire overlap. Only off-site citations back the former's
+  case. Check identity and compare rotations by ear; no automatic winner.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.

@@ -176,9 +176,10 @@ def experiment(rows: Row, token: str | None, budget: float, *, calibrate: bool =
     results, requests, costs = {}, {}, {}
     targets = defaultdict(list)
     for key, row in rows.items():
-        results[key] = {'name': row['name'], 'stratum': row['stratum'],
-                        'draft': row.get('extra', row)['status'] == 'draft'}
+        results[key] = {'name': row['name'], 'stratum': row['stratum']}
         expanded = row.get('extra', row)
+        if 'status' in expanded:
+            results[key]['draft'] = expanded['status'] == 'draft'
         modes = [('forward', expanded), ('reverse', expanded)] if calibrate else [
             ('base', row), ('expanded', expanded), ('listener', expanded)]
         for mode, evidence in modes:
