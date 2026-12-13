@@ -115,14 +115,27 @@ def collect(url: str, live: bool) -> Row:
     return record
 
 
+def holdout(view: Row, shortlist: Row, pilot: set[str], original: Row) -> Row:
+    if set(select(view, shortlist, pilot)) != set(original):
+        raise ValueError('Rebuild original research sample before selecting holdout')
+    excluded = pilot.union(*(view[k]['members'] for k in original))
+    return select(view, shortlist, excluded, 10)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true')
+    parser.add_argument('--holdout', action='store_true', help='next 10 per stratum for staged evaluation')
     args = parser.parse_args()
     view = json.loads(Path('data/listening.json').read_text())
     shortlist = json.loads(Path('data/shortlist.json').read_text())
     pilot = tomllib.loads(Path('editorial/description-pilot.toml').read_text())
-    sample = select(view, shortlist, set(pilot))
+    output = Path('data/research.json')
+    if args.holdout:
+        sample = holdout(view, shortlist, set(pilot), json.loads(output.read_text()))
+        output = Path('data/research-holdout.json')
+    else:
+        sample = select(view, shortlist, set(pilot))
     home = json.loads(Path('data/homepages.json').read_text())
     urls = {k: next((p['source'] for p in home.get(k, []) if destination(p['source'], page=True)), '')
             for k in sample}
@@ -143,7 +156,7 @@ def main():
         rows[k] = {'name': view[k]['name'], 'stratum': group, 'pages': sources,
                    'metadata_url': shortlist[k]['provenance'].get('source'),
                    'metadata': shortlist[k]['state'].get('homepage_description') or ''}
-    write_json_atomic(Path('data/research.json'), rows)
+    write_json_atomic(output, rows)
     print(len(rows), 'stations;', len(pages), 'pages;', Counter(p['status'] for p in pages.values()))
 
 

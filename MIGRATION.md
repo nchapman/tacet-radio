@@ -472,6 +472,60 @@ Do not scale this prompt as-is. First separate feed identification from writing,
 reject sibling/navigation evidence and test whether each claim follows from its
 citation. Compare on a fresh holdout before deciding whether to expand.
 
+## Staged description benchmark
+
+Use `deepseek/deepseek-v4.1-flash-1017` for new description experiments.
+Keep the older Gemini benchmark fixed for comparison. After `research`, run:
+
+```sh
+uv run python -m tacet_radio.research --holdout --live
+uv run --env-file .env python -m tacet_radio.staged --live --budget .12
+uv run --env-file .env python -m tacet_radio.staged --holdout --live --budget .05
+```
+
+Omit `--live` for offline replay. Same public excerpt disclosure and caches as
+above. `--holdout` uses the next ten per stratum, disjoint from both earlier
+samples by card membership, not by network. Budget is a reported-spend stop
+threshold per invocation, checked between batches of up to four calls. Stop on
+billing or transport errors rather than automatically repeating a paid POST.
+Completed responses survive interruptions. Check billing before resuming.
+
+`data/staged.json` and `data/staged-holdout.json` retain source excerpts,
+selected indices, facts with exact quote matches, decisions and cost by request.
+The writer sees the feed name and facts only. Copy over 200 characters gets one
+fresh, shorter attempt from the same facts. A separate call checks the candidate
+against all original excerpts without the earlier judgments. This is the same
+model, not an independent authority. Only `draft` rows expose `description`;
+`candidate` can include rejected copy. Neither is release data.
+
+| Result | Original 90 | Next 30 |
+| --- | ---: | ---: |
+| No evidence | 15 | 3 |
+| Uncertain feed | 25 | 14 |
+| Thin evidence / unmatched quote | 10 | 1 |
+| Rejected by verifier | 7 | 0 |
+| Draft | 33 | 12 |
+| Requests | 216 | 65 |
+| Reported USD | 0.020552 | 0.005970 |
+
+An interrupted initial test with a smaller token limit had 14 cached responses
+($0.002250 extra; in-flight charges unknown). The final runs requested reasoning
+off and allowed 2,048 output tokens. Twelve overlong drafts went through the
+shorter pass; eight passed verification. Changing both model and workflow means
+this is not an isolated model comparison. The 30 were unseen during initial
+prompt design, but the length retry was added after observing both runs.
+
+All six earlier feed-attribution problems were held: four by identification,
+Vanavil by extraction, Radio BOB by verification (a national now-playing item).
+This does not establish a general error rate. Reviewing all 12 new drafts found
+useful detail such as Pool FM's DJ-produced programs and MDR's rotating Bach
+cantata. SUN's fundraising appeal and TEKNO1's dated event listing do not belong
+in evergreen copy. Some details are only supported by adjacent text, not the
+stored quotes alone. Holds also lose useful evidence: Maestro Iran / Iraq names
+Persian, Iraqi and Kurdish-region repertoire; radiorara's verifier acknowledged
+three specific programs but dismissed the summary as generic. Revisit these
+tradeoffs before scaling. Do not convert a description hold into exclusion.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.

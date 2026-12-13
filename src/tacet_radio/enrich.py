@@ -78,6 +78,7 @@ def completion(request: Row, token: str | None) -> tuple[Row, bool]:
         return json.loads(path.read_text()), False
     if not token:
         raise ValueError(f'Missing completion {path}; use --live with a budget')
+    CACHE.mkdir(parents=True, exist_ok=True)
     response = requests.post('https://openrouter.ai/api/v1/chat/completions', json=request,
                              headers={'Authorization': f'Bearer {token}'}, timeout=(5, 60),
                              allow_redirects=False)
@@ -88,6 +89,14 @@ def completion(request: Row, token: str | None) -> tuple[Row, bool]:
         answer = {'invalid': True}
     write_json_atomic(path, answer)
     return answer, True
+
+
+def reported_cost(answer: Row, request: Row) -> float:
+    usage = answer.get('usage') if isinstance(answer, dict) else None
+    cost = usage.get('cost') if isinstance(usage, dict) else None
+    if type(cost) not in (int, float) or not math.isfinite(cost) or cost < 0:
+        raise ValueError(f'Check billing for {digest(request)}; cached response lacks valid cost')
+    return cost
 
 
 def benchmark(rows: Row, token: str | None, budget: float) -> Row:
@@ -103,10 +112,7 @@ def benchmark(rows: Row, token: str | None, budget: float) -> Row:
                 continue
             request = payload(row['name'], evidence)
             answer, new = completion(request, token if spent < budget else None)
-            usage = answer.get('usage') if isinstance(answer, dict) else None
-            cost = usage.get('cost') if isinstance(usage, dict) else None
-            if type(cost) not in (int, float) or not math.isfinite(cost) or cost < 0:
-                raise ValueError(f'Check billing for {digest(request)}; cached response lacks valid cost')
+            cost = reported_cost(answer, request)
             costs[digest(request)] = cost
             if new:
                 spent += cost
