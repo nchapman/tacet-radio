@@ -51,7 +51,8 @@ def _packet_totals(packets: list, index: int, body_size: int) -> tuple[int, floa
     return count, duration
 
 
-def scan_audio(ffprobe: str, body: bytes, *, prefix: bool = False) -> AudioSample | None:
+def scan_audio(ffprobe: str, body: bytes, *, prefix: bool = False,
+               fragmented: bool = False) -> AudioSample | None:
     """Read one unambiguous audio track, retaining facts even without usable timing."""
     if not body:
         return None
@@ -60,10 +61,13 @@ def scan_audio(ffprobe: str, body: bytes, *, prefix: bool = False) -> AudioSampl
             # No server-supplied filenames or URLs reach FFprobe.
             path = Path(directory) / "sample"
             path.write_bytes(body)
+            # Only opt into the MOV demuxer for a locally assembled HLS fragment.
+            options = (["-f", "mov", "-enable_drefs", "0", "-use_absolute_path", "0"]
+                       if fragmented else ["-format_whitelist", _FORMATS])
             result = subprocess.run(
                 [
                     ffprobe, "-v", "error", "-protocol_whitelist", "file",
-                    "-format_whitelist", _FORMATS, "-select_streams", "a",
+                    *options, "-select_streams", "a",
                     "-show_entries", "stream=index,codec_name,profile,sample_rate,channels:"
                     "packet=stream_index,size,duration_time,flags",
                     "-of", "json", "-i", str(path),
@@ -103,6 +107,8 @@ def scan_audio(ffprobe: str, body: bytes, *, prefix: bool = False) -> AudioSampl
             sample.packet_bytes, sample.seconds = _packet_totals(packets, index, len(body))
         except (KeyError, TypeError, ValueError, OverflowError):
             pass
+    if fragmented and not sample.packet_bytes:
+        return None  # An initialization segment alone can advertise an audio track.
     return sample
 
 

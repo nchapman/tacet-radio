@@ -275,6 +275,55 @@ still has 1,431 shared normalized URL groups and 2,848 repeated name/country
 groups. Investigate identity and alternate streams first, then sample across
 languages, regions, broadcasters and technical quality before scaling.
 
+## Full music intake (internal, not a release)
+
+After building the registry and `.cache/triage.json` from one snapshot, run in
+order. Without `--live` these commands are local only. Don't run two writers
+for the same stage. Leave the registry unchanged for the duration of a run.
+
+```sh
+uv run python -m tacet_radio.harvest --live --workers 48
+uv run --env-file .env python -m tacet_radio.admission --live --budget 3
+uv run python -m tacet_radio.verify --live --workers 24
+uv run python -m tacet_radio.shortlist
+```
+
+- **Harvest:** cache one bounded HTML prefix's metadata per distinct homepage
+  in `.cache/homepages-v1`, including source, timestamp, final URL, title,
+  description, Open Graph fields and Twitter description where available.
+  No scripts, images or page links are loaded. Failure is evidence of an
+  unsuccessful attempt, not poor quality. Offline harvest summarizes cached
+  pages only. All HTTP(S) hops, including redirects and playlist targets, use
+  pinned public IPv4, validated TLS for HTTPS, time and byte limits, and
+  per-host serialization. High ports are supported for streams only.
+- **Admission:** `data/admission.json` contains candidate-level Gemini choices,
+  probabilities, model version and inputs. Only name, directory metadata,
+  homepage domain and up to 500 characters of description go to OpenRouter.
+  Pages are untrusted; advertising or shared network copy is not proof of
+  channel programming. Full URLs and images are not separate model fields.
+  The reported-cost threshold applies to one invocation; allow for in-flight
+  requests. Cache keys cover model, question and state. A partial run skips
+  pending pages and uncached answers; rerun after harvest. Never map missing
+  answers to a decision. All choices remain provisional.
+- **Verification:** `data/verified.json` keeps all attempted sources per Include
+  plus the preferred measured option (FLAC first, then bitrate, channels and
+  sample rate). FFprobe reads local samples only. Shared alternatives require
+  matching cohort hints and independent inclusion. Disputed listings are
+  checked separately. Missing measurements are unknown. Success means a short
+  sample yielded audio facts, not that playback or identity is guaranteed.
+  `.cache/stream-checks-v1` holds both outcomes; `--live --retry-failed`
+  retries inconclusive checks and `--live --refresh` repeats all checks. These
+  are snapshot caches, not a freshness policy for publication. Supported HLS
+  includes simple unencrypted fragmented MP4 with one initialization file.
+  Encrypted, byte-range and changing-map playlists remain inconclusive.
+- **Shortlist:** `data/homepages.json` indexes the harvested metadata for every
+  eligible ID, including `[]` for absent pages. `data/shortlist.json` is a
+  listening and review queue, not a deduplicated catalog.
+  `data/intake-audit.json` breaks down coverage, reported
+  languages/tags, measured audio and repeated best URLs. Shared descriptions
+  are flagged by exact text reuse across eligible IDs. Counts refer to IDs,
+  not unique services. Neither file replaces `data/catalog.json`.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.
@@ -286,12 +335,11 @@ languages, regions, broadcasters and technical quality before scaling.
 - [ ] Define the editorial rubric and label a representative sample, including
       junk, station farms, niche music, public speech and sparse local listings.
       Measure false exclusions and saved work before adopting more filters.
-- [ ] Add versioned, cached accept/review/reject decisions, factual descriptions,
-      content types and pinned tacet-rec genres. Measure batch cost on the sample;
-      an unchanged replay must make zero model calls.
-- [ ] Restrict outbound requests including redirects and nested playlists before
-      probing community URLs. Cache verification, audio scans and artwork; require
-      a recently verified playable stream for publication and retry outages.
+- [x] Cache homepage evidence and request-keyed Gemini admission decisions.
+- [x] Bound intake redirects and playlist requests, cache measured audio and
+      retain outage retries and alternate stream candidates.
+- [ ] Write factual descriptions, content types and pinned tacet-rec genres.
+- [ ] Cache artwork and require a recently verified playable stream for publication.
 - [ ] Reassess the 42 Tacet editorial picks, explicit network mappings and nine ordered
       collections. Validate references offline; never infer featured from source,
       network or collection membership.
