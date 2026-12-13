@@ -686,7 +686,21 @@ covering the entire view. Order is site-diversified, not a random sample.
 `data/pipeline/0-32.json` holds a per-card audit under `rows` and a `catalog`
 preview with descriptions, source IDs and verified stream alternatives. End
 offsets are exclusive. Earlier experimental reports are not inputs. The first
-32 cards yielded 25 selection cases, 17 drafts, two drafts after search.
+32 cards yielded 25 selection cases and 13 whole-card drafts (17 when
+verifying description text alone).
+
+The pipeline writes the display title, description, ordered `genres` and
+station `content_type` together from the same cited facts. The verifier sees
+the complete proposal and original excerpts. Only approved cards reach the
+preview. `name` is the edited title, not the identity key. `music` includes
+DJs and music interviews; `mixed` indicates substantial additional nonmusic
+programming. This field is independent of each stream's MIME `content_type`.
+Zero to four distinct genre IDs are allowed; no match is better than a guess.
+`src/tacet_radio/genres-0.8.4.json` is the unmodified `model/genre_ids.json`
+from Tacet's 0.8.4-mini bundle, byte-identical to lite and full (878 IDs,
+SHA-256 `1e431274d46e27fc26d036794df69b12de68abefc8cae17826c5f2b7a2082711`).
+The catalog records `genre_model: tacet-rec-0.8.4`. Standalone description
+benchmarks still use the original text-only prompts.
 
 Use one forward judgment. Only unknown or missing evidence gets a fallback:
 one Parallel Fast request (possibly multiple query strings in that request).
@@ -717,7 +731,7 @@ is from intake, not a fresh release check. No automatic features or collections.
 - [x] Cache homepage evidence and request-keyed Gemini admission decisions.
 - [x] Bound intake redirects and playlist requests, cache measured audio and
       retain outage retries and alternate stream candidates.
-- [ ] Write factual descriptions, content types and pinned tacet-rec genres.
+- [x] Write and verify titles, factual descriptions, content types and pinned tacet-rec genres together.
 - [ ] Cache artwork and require a recently verified playable stream for publication.
 - [ ] Reassess the 42 Tacet editorial picks, explicit network mappings and nine ordered
       collections. Validate references offline; never infer featured from source,

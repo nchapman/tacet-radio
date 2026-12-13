@@ -82,10 +82,16 @@ def test_preview_keeps_verified_alternates_and_drops_holds():
     stream = {'verified': True, 'url': 'https://station.example/main', 'format': 'audio', 'codec': 'aac'}
     card = {**CARD, 'members': ['a', 'b'], 'review': [], 'best': stream,
             'alternates': [{**stream, 'url': 'https://station.example/alt'}, {'verified': False}]}
-    rows = {'a': {'status': 'draft', 'description_run': {'description': 'Local jazz sessions.'}},
+    copy = {'title': 'Jazz One FM', 'description': 'Local jazz sessions.', 'genres': ['jazz'],
+            'content_type': 'music'}
+    rows = {'a': {'status': 'draft', 'description_run': {'card': copy}},
             'b': {'status': 'unknown'}}
     catalog = pipeline.preview(rows, {'a': card}, {'a': {'metadata_url': None}})
     assert catalog['station_count'] == 1
+    assert catalog['genre_model'] == 'tacet-rec-0.8.4'
+    assert catalog['stations'][0]['name'] == 'Jazz One FM'
+    assert catalog['stations'][0]['genres'] == ['jazz']
+    assert catalog['stations'][0]['content_type'] == 'music'
     assert catalog['stations'][0]['urls'] == [stream['url'], card['alternates'][0]['url']]
     assert catalog['stations'][0]['source_ids'] == ['a', 'b']
     with pytest.raises(ValueError, match='Not ready'):

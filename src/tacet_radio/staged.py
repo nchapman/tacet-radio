@@ -56,7 +56,33 @@ SCHEMAS = {
 }
 
 
-def request_for(stage: str, row: Row) -> Row:
+GENRE_VERSION = '0.8.4'
+GENRES = json.loads(Path(__file__).with_name(f'genres-{GENRE_VERSION}.json').read_text())
+CARD_SCHEMA = schema(title=STRING, description=STRING, genres={'type': 'array', 'items': STRING},
+                     content_type={'type': 'string', 'enum': ['music', 'mixed']})
+CARD_PROMPT = '''Edit one coherent radio card from the supplied feed identity and cited facts.
+Title: clean the supplied name for display, preserving language, brand, channel, region and
+meaningful qualifiers. Remove technical suffixes, URLs and decoration. Do not translate or invent.
+Description: one or two short natural English sentences, aim for 130 characters, maximum 200.
+Lead with what listeners hear. Give a specific ongoing musical detail. No generic filler, praise,
+technical claims, transient tracks, episode numbers or sales copy. No need to repeat the title.
+Return an empty description if no durable musical distinction is supported.
+Genres: choose zero to four exact IDs from genre_ids in order of importance. Tag only recurring
+music supported by these facts, not every influence, a guest, one show or a single track. Prefer
+a supported broader style if a subgenre is unavailable; [] beats a misleading label. Do not infer
+music from station name, nationality, era or language. No duplicates.
+Content type: music includes DJs, interviews about music and live performance. Use mixed only
+for substantial recurring nonmusic programming in addition to music.'''
+CARD_CHECK = '''Verify the entire proposed radio card against the supplied feed and excerpts.
+The title must preserve the station and exact channel identity including regional distinctions.
+The description must be specific, durable, natural and supported for this exact feed. Reject
+promotional copy, transient episodes/tracks, technical claims, network or sibling generalizations.
+Every genre must describe recurring music, not incidental tracks or a single artist or guest.
+An empty genre list is allowed. Music includes DJ shows and music interviews. Mixed requires
+substantial recurring nonmusic material. Reject any unsupported field. Give a short reason.'''
+
+
+def request_for(stage: str, row: Row, *, cards: bool = False) -> Row:
     data = {'feed': row['name']}
     if stage in ('write', 'shorten'):
         data['facts'] = [f['fact'] for f in row['facts']]
@@ -66,18 +92,38 @@ def request_for(stage: str, row: Row) -> Row:
         data['excerpts'] = {str(i): row['sources'][i]['text'] for i in indices}
         if stage == 'verify':
             data['proposed'] = row['candidate']
+    prompt, output_schema = PROMPTS[stage], SCHEMAS[stage]
+    if cards and stage in ('write', 'shorten'):
+        prompt, output_schema = CARD_PROMPT, CARD_SCHEMA
+        data.update(genre_ids=GENRES, facts=row['facts'])
+        if stage == 'shorten':
+            prompt += '\nThe previous copy was too long. Use one sentence under 120 characters.'
+    elif cards and stage == 'verify':
+        prompt = CARD_CHECK
     return {'model': MODEL, 'temperature': 0, 'max_tokens': 2048, 'reasoning': {'enabled': False},
-            'messages': [{'role': 'system', 'content': RULES + '\n' + PROMPTS[stage]},
+            'messages': [{'role': 'system', 'content': RULES + '\n' + prompt},
                          {'role': 'user', 'content': json.dumps(data, ensure_ascii=False)}],
             'response_format': {'type': 'json_schema', 'json_schema': {
-                'name': stage, 'strict': True, 'schema': SCHEMAS[stage]}}}
+                'name': stage, 'strict': True, 'schema': output_schema}}}
 
 
 def nonempty(value):
     return isinstance(value, str) and bool(value.strip())
 
 
-def advance(stage: str, row: Row, output: Row) -> str:
+def valid_card(card: Row) -> bool:
+    genres = card.get('genres')
+    return (card.keys() == CARD_SCHEMA['properties'].keys()
+            and nonempty(card['title']) and len(card['title']) <= 160
+            and nonempty(card['description']) and len(card['description']) <= 200
+            and all(s.isprintable() and s == s.strip() for s in (card['title'], card['description']))
+            and card['content_type'] in ('music', 'mixed')
+            and isinstance(genres, list) and len(genres) <= 4
+            and all(isinstance(g, str) and g in GENRES for g in genres)
+            and len(set(genres)) == len(genres))
+
+
+def advance(stage: str, row: Row, output: Row, *, cards: bool = False) -> str:
     if not isinstance(output, dict):
         return 'invalid'
     if stage == 'identify':
@@ -109,14 +155,16 @@ def advance(stage: str, row: Row, output: Row) -> str:
             return 'shorten' if stage == 'write' else 'invalid'
         if not text.strip():
             return 'abstained'
-        row['candidate'] = text
+        if cards and not valid_card(output):
+            return 'invalid'
+        row['candidate'] = output if cards else text
         return 'verify'
     if stage != 'verify' or type(output.get('approved')) is not bool or not nonempty(output.get('reason')):
         return 'invalid'
     row['verdict'] = output['reason']
     if not output['approved']:
         return 'rejected'
-    row['description'] = row['candidate']
+    row['card' if cards else 'description'] = row['candidate']
     return 'draft'
 
 
@@ -129,7 +177,7 @@ def decode(answer: Row):
         return None
 
 
-def run(inputs: Row, token: str | None, budget: float, workers: int = 4) -> Row:
+def run(inputs: Row, token: str | None, budget: float, workers: int = 4, *, cards: bool = False) -> Row:
     rows = {}
     for key, item in inputs.items():
         evidence = sources(item, True)
@@ -142,7 +190,7 @@ def run(inputs: Row, token: str | None, budget: float, workers: int = 4) -> Row:
             requests, targets = {}, defaultdict(list)
             for key, row in rows.items():
                 if row['status'] == stage:
-                    payload = request_for(stage, row)
+                    payload = request_for(stage, row, cards=cards)
                     fingerprint = digest(payload)
                     requests[fingerprint] = payload
                     targets[fingerprint].append(key)
@@ -160,7 +208,7 @@ def run(inputs: Row, token: str | None, budget: float, workers: int = 4) -> Row:
                     for key in targets[k]:
                         row = rows[key]
                         row['calls'][stage] = k
-                        row['status'] = advance(stage, row, output)
+                        row['status'] = advance(stage, row, output, cards=cards)
             print(stage, len(keys), 'requests; new USD', round(spent, 7),
                   Counter(r['status'] for r in rows.values()), flush=True)
     return {'model': MODEL, 'cost': round(sum(costs.values()), 9), 'costs': costs, 'rows': rows}

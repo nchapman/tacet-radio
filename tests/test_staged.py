@@ -13,6 +13,39 @@ ITEM = {'name': 'Example Jazz', 'metadata': 'Parent network slogan', 'metadata_u
 FACT = {'fact': 'Jazz from Montréal', 'quote': 'local jazz from Montréal'}
 
 
+CARD = {'title': 'Example Jazz', 'description': 'Local jazz from Montréal.',
+        'genres': ['jazz'], 'content_type': 'music'}
+
+
+@pytest.mark.parametrize('bad', [{'genres': ['jazz', 'jazz']}, {'genres': ['Jazz']}, {'genres': [None]},
+                                 {'genres': staged.GENRES[:5]}, {'title': ' '}, {'title': 'Jazz\nFM'},
+                                 {'content_type': 'audio/mp3'}, {'featured': True}])
+def test_bad_card_field_holds_entire_draft(bad):
+    row = {}
+    assert staged.advance('write', row, {**CARD, **bad}, cards=True) == 'invalid'
+    assert 'candidate' not in row
+
+
+@pytest.mark.parametrize('genres', [[], ['jazz']])
+def test_writer_and_verifier_share_the_whole_card(genres):
+    row = {'name': ITEM['name'], 'facts': [FACT], 'sources': enrich.sources(ITEM, True)}
+    card = {**CARD, 'genres': genres}
+    for stage in ('write', 'shorten'):
+        request = staged.request_for(stage, row, cards=True)
+        data = json.loads(request['messages'][1]['content'])
+        assert data['facts'] == [FACT] and 'jazz' in data['genre_ids']
+        assert set(request['response_format']['json_schema']['schema']['required']) == set(card)
+    assert staged.advance('write', row, card, cards=True) == 'verify'
+    check = staged.request_for('verify', row, cards=True)
+    data = json.loads(check['messages'][1]['content'])
+    assert data['proposed'] == card and len(data['excerpts']) == 2
+    verdict = {'approved': False, 'reason': 'Unsupported title'}
+    assert staged.advance('verify', row, verdict, cards=True) == 'rejected'
+    assert 'card' not in row
+    assert staged.advance('verify', row, {'approved': True, 'reason': 'Supported'}, cards=True) == 'draft'
+    assert row['card'] == card
+
+
 def test_holdout_is_disjoint_and_requires_the_same_original_sample():
     view, shortlist = {}, {}
     for n, group in enumerate(STRATA):

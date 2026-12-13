@@ -12,7 +12,7 @@ from .listening import listening_order
 from .research import gather
 from .search import augment
 from .selection import experiment
-from .staged import run
+from .staged import GENRE_VERSION, run
 from .util import write_json_atomic
 
 
@@ -39,7 +39,7 @@ def select_and_describe(inputs, view, router, parallel, budget, limit):
     positives = {k: expanded.get(k, inputs[k]) for k, d in decisions.items() if d['verdict'] == 'case'}
     if router and budget <= 0 and positives:
         raise ValueError('OpenRouter budget exhausted before drafting; resume from cache with a new budget')
-    drafts = run(positives, router, budget)['rows'] if positives else {}
+    drafts = run(positives, router, budget, cards=True)['rows'] if positives else {}
     results = {}
     for k, decision in decisions.items():
         result = {'selection': decision, 'status': decision['verdict']}
@@ -60,11 +60,14 @@ def preview(results, view, inputs):
         streams = [s for s in [card['best'], *card['alternates']] if s and s.get('verified')]
         if card['review'] or not streams:
             raise ValueError(f'Not ready for preview: {k}')
-        stations.append({'id': k, 'name': card['name'], 'country': card['country'],
-                         'description': result['description_run']['description'],
+        copy = result['description_run']['card']
+        stations.append({'id': k, 'name': copy['title'], 'country': card['country'],
+                         'description': copy['description'], 'genres': copy['genres'],
+                         'content_type': copy['content_type'],
                          'homepage': inputs[k]['metadata_url'], 'source_ids': card['members'],
                          'urls': [s['url'] for s in streams], 'streams': [_stream_entry(s) for s in streams]})
-    return {'preview': True, 'station_count': len(stations), 'stations': stations}
+    return {'preview': True, 'genre_model': f'tacet-rec-{GENRE_VERSION}',
+            'station_count': len(stations), 'stations': stations}
 
 
 def main():
