@@ -174,7 +174,7 @@ def compare_orders(forward: Row, reverse: Row) -> Row:
 
 
 def experiment(rows: Row, token: str | None, budget: float, *, calibrate: bool = False,
-               single_pass: bool = False) -> Row:
+               single_pass: bool = False, workers: int = 4) -> Row:
     if single_pass and not calibrate:
         raise ValueError('Single pass requires the calibrated rubric')
     results, requests, costs = {}, {}, {}
@@ -198,10 +198,10 @@ def experiment(rows: Row, token: str | None, budget: float, *, calibrate: bool =
             targets[fingerprint].append((key, mode, sources, evidence.get('search', {}).get('sites', {})))
     spent = 0.0
     keys = list(requests)
-    with ThreadPoolExecutor(4) as pool:
-        for start in range(0, len(keys), 4):
+    with ThreadPoolExecutor(workers) as pool:
+        for start in range(0, len(keys), workers):
             futures = {k: pool.submit(completion, requests[k], token if spent < budget else None)
-                       for k in keys[start:start + 4]}
+                       for k in keys[start:start + workers]}
             for k, future in futures.items():
                 answer, new = future.result()
                 costs[k] = reported_cost(answer, requests[k])
@@ -214,7 +214,7 @@ def experiment(rows: Row, token: str | None, budget: float, *, calibrate: bool =
                     else:
                         decision = assess(decode(answer), sources, original, sites)
                     results[key][mode] = {**decision, 'request': k}
-            if token and (start % 40 == 0 or start + 4 >= len(keys)):
+            if token and (start == 0 or start // 40 != (start + workers) // 40 or start + workers >= len(keys)):
                 print(f'{len(costs)}/{len(keys)} judgments; new USD {spent:.5f}', flush=True)
     if calibrate and not single_pass:
         for result in results.values():

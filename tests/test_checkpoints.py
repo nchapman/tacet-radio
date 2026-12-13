@@ -68,7 +68,8 @@ def test_single_batch_and_default_count_replay(production, monkeypatch):
         pipeline.main()
 
 
-@pytest.mark.parametrize('args', [['--through', '1', '--count', '2'], ['--retry-artwork'], ['--batch-size', '0']])
+@pytest.mark.parametrize('args', [['--through', '1', '--count', '2'], ['--retry-artwork'], ['--batch-size', '0'],
+                                  ['--router-workers', '0'], ['--router-workers', '33']])
 def test_invalid_pipeline_options(production, monkeypatch, args):
     monkeypatch.setattr('sys.argv', ['pipeline', *args])
     with pytest.raises(SystemExit) as exc:
@@ -99,6 +100,15 @@ def test_global_search_limit_and_cache_replay_after_interruption(production):
     assert resumed['complete'] and resumed['search_attempts'] == 1
     run()
     assert len(calls) == 6 and len(ledger()) == 3
+
+
+def test_router_checks_budget_between_worker_groups(production):
+    run, calls = production
+    with pytest.raises(ValueError, match='budget'):
+        run('--live', '--router-workers', '1', '--budget', '.001')
+    assert len(calls) == 1
+    run('--live', '--router-workers', '32')
+    assert len(calls) == 6
 
 
 def test_router_stop_threshold_applies_to_whole_invocation(production):

@@ -18,10 +18,10 @@ from .staged import GENRE_VERSION, run
 from .util import write_json_atomic
 
 
-def select_and_describe(inputs, view, router, parallel, budget, limit):
+def select_and_describe(inputs, view, router, parallel, budget, limit, *, workers=4):
     rows = {k: {'name': r['name'], 'stratum': r['stratum'], 'sources': sources(r, True)}
             for k, r in inputs.items()}
-    first = experiment(rows, router, budget, calibrate=True, single_pass=True)
+    first = experiment(rows, router, budget, calibrate=True, single_pass=True, workers=workers)
     budget -= first['spent']
     decisions = {k: r['forward'] for k, r in first['rows'].items()}
     holds = {k: inputs[k] for k, d in decisions.items() if d['verdict'] in ('unknown', 'no_evidence')}
@@ -35,13 +35,13 @@ def select_and_describe(inputs, view, router, parallel, budget, limit):
         if len(evidence) > len(rows[k]['sources']):
             retry[k] = {**rows[k], 'extra': {'sources': evidence, 'search': audit[k]}}
     if retry:
-        second = experiment(retry, router, budget, calibrate=True, single_pass=True)
+        second = experiment(retry, router, budget, calibrate=True, single_pass=True, workers=workers)
         budget -= second['spent']
         decisions.update({k: r['forward'] for k, r in second['rows'].items()})
     positives = {k: expanded.get(k, inputs[k]) for k, d in decisions.items() if d['verdict'] == 'case'}
     if router and budget <= 0 and positives:
         raise ValueError('OpenRouter budget exhausted before drafting; resume from cache with a new budget')
-    drafts = run(positives, router, budget, cards=True)['rows'] if positives else {}
+    drafts = run(positives, router, budget, workers=workers, cards=True)['rows'] if positives else {}
     results = {}
     for k, decision in decisions.items():
         result = {'selection': decision, 'status': decision['verdict']}
@@ -84,7 +84,10 @@ def main():
     parser.add_argument('--batch-size', type=int, default=256, help='checkpoint interval for --through')
     parser.add_argument('--limit', type=int, default=32, help='maximum new Fast searches')
     parser.add_argument('--budget', type=float, default=.10, help='OpenRouter USD stop threshold')
+    parser.add_argument('--router-workers', type=int, default=4, help='concurrent OpenRouter requests (1–32)')
     args = parser.parse_args()
+    if not 1 <= args.router_workers <= 32:
+        parser.error('--router-workers must be between 1 and 32')
     router = os.getenv('OPENROUTER_API_KEY') if args.live else None
     parallel = os.getenv('PARALLEL_API_KEY') if args.live else None
     if args.through is not None and (args.through < 1 or args.count is not None or args.offset):
@@ -126,7 +129,7 @@ def execute(args, router, parallel):
         batch = None
         try:
             inputs = gather(dict.fromkeys(order[start:end], 'catalog'), view, shortlist, args.live)
-            results = select_and_describe(inputs, view, router, parallel, budget, limit)
+            results = select_and_describe(inputs, view, router, parallel, budget, limit, workers=args.router_workers)
             catalog = preview(results, view, inputs)
             attach(catalog, results, args.live or args.fetch_artwork, retry_failed=args.retry_artwork)
             if checkpoints.fingerprint() != frozen:

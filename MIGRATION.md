@@ -715,8 +715,9 @@ move on. No additional searches for writing, failed verification or weak copy.
 The pipeline reserves each search fingerprint before dispatch; even an ambiguous
 failure leaves an `.attempt` marker beside the search cache. Do not remove it
 or switch to a benchmark command to retry. `--limit` preflights new searches;
-`--budget` is a separate OpenRouter USD threshold checked between batches of
-four, not a hard cap. A stop leaves earlier completed checkpoints intact.
+`--budget` is a separate OpenRouter USD threshold checked between groups of
+`--router-workers` requests (default 4, maximum 32), not a hard cap. Larger
+groups can overshoot by more. Search and download concurrency are unchanged. A stop leaves earlier completed checkpoints intact.
 OpenRouter requests are reserved before dispatch. Inspect uncertain billing
 before resuming; never delete reservations as a routine retry.
 
