@@ -120,6 +120,46 @@ units; `waves.later` retains the remaining 12,359. The sample alone defers 67
 benchmark IDs, including BBC Radio 1Xtra. Label examples across all three waves
 before adopting any threshold. Do not equate fewer units with proven savings.
 
+## Five-way editorial pilot
+
+With a matching registry, `.cache/triage.json` and `.cache/waves.json`:
+
+```sh
+# Replay cached decisions only; refuses to spend credits by default.
+uv run python -m tacet_radio.editorial > .cache/editorial-replay.json
+# Opt in to sending station metadata to OpenRouter and paying for missing decisions:
+uv run --env-file .env python -m tacet_radio.editorial --live > .cache/editorial.json
+```
+
+The pilot sends a station name and up to three sets of country, region, language,
+tags and homepage hostname. No stream URLs, votes, bitrate or existing rankings
+are requested as fields. Source text may still contain such details. The cache
+in `.cache/decisions` is keyed by the request including model alias and rubric.
+It stores the returned model version, timing, usage and decision. Keep it local;
+changing a prompt or losing the cache can incur new charges with `--live`.
+`--limit 1` runs a smoke test. No decisions are applied to the catalog.
+
+First run: Liquid D1.3 Ultra (`liquid/d1.3-ultra-20261130`), 500 decisions,
+132,626 input tokens, $0.005570292 provider-reported cost, median 0.279 s per
+request. One candidate per sampled unit; no propagation to other cohort members.
+
+| Stratum | Exceptional | High | Medium | Low | Unknown |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sample | 4 | 21 | 52 | 1 | 122 |
+| Priority | 0 | 10 | 27 | 1 | 87 |
+| Later | 1 | 10 | 22 | 0 | 92 |
+| Review queues | 1 | 5 | 10 | 8 | 26 |
+| Total | 6 | 46 | 111 | 10 | 327 |
+
+This deliberately oversamples review cases, including five demo candidates
+(all Low). It is not an estimate of catalog-wide quality or model accuracy.
+The two highest probabilities were less than 0.10 apart in 158 cases, with four
+exact ties. Keep all five scores, not just the winning label. Unknown is an
+abstention, not a rejection. Five of six Exceptional choices were public radio;
+check for familiarity bias against independent stations. One Low choice had
+only a name, country and language. Test richer evidence against human labels
+before using these decisions to drop or feature stations.
+
 ## Small connectivity pilot
 
 ```sh
