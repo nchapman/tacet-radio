@@ -22,10 +22,11 @@ CARD = {'title': 'Example Jazz', 'description': 'Local jazz from Montréal.',
 def test_radio_genres_follow_musicbrainz_ranking_without_recommender_filter():
     package = Path(staged.__file__).parent
     ranked = json.loads((package / 'radio-genres.json').read_text())
-    assert len(ranked) == len(set(staged.GENRES)) == len({UUID(r['mbid']) for r in ranked}) == 100
+    assert len(ranked) == len(set(staged.GENRES)) == len({UUID(r['mbid']) for r in ranked}) == 200
     assert ranked == sorted(ranked, key=lambda r: (-r['count'], r['genre']))
     assert staged.GENRES == [r['genre'] for r in ranked]
-    assert staged.GENRES[-1] == 'baroque'
+    assert staged.GENRES[99] == 'baroque'
+    assert staged.GENRES[-1] == 'lounge'
     assert staged.GENRES[:5] == ['rock', 'electronic', 'pop', 'jazz', 'hip hop']
     assert 'contemporary jazz' in staged.GENRES
     assert staged.valid_card({**CARD, 'genres': ['jazz', 'soul']})
@@ -40,7 +41,7 @@ def test_bad_card_field_holds_entire_draft(bad):
     assert 'candidate' not in row
 
 
-@pytest.mark.parametrize('genres', [[], ['jazz'], ['jazz', 'soul', 'funk']])
+@pytest.mark.parametrize('genres', [[], ['lounge'], ['jazz', 'soul', 'funk']])
 def test_writer_and_verifier_share_the_whole_card(genres):
     row = {'name': ITEM['name'], 'facts': [FACT], 'sources': enrich.sources(ITEM, True)}
     card = {**CARD, 'genres': genres}

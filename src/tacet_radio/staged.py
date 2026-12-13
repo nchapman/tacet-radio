@@ -56,7 +56,7 @@ SCHEMAS = {
 }
 
 
-GENRE_VERSION = 'musicbrainz-top-100-2026-12-13'
+GENRE_VERSION = 'musicbrainz-top-200-2026-12-13'
 GENRES = [g['genre'] for g in json.loads(Path(__file__).with_name('radio-genres.json').read_text())]
 CARD_SCHEMA = schema(title=STRING, description=STRING,
                      genres={'type': 'array', 'items': {'type': 'string', 'enum': GENRES}},

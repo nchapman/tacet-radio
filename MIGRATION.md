@@ -699,13 +699,13 @@ a guess. Keep specific terms outside the list in descriptions.
 
 ### Radio genre vocabulary
 
-`src/tacet_radio/radio-genres.json` pins the first 100 entries in the **Genres**
+`src/tacet_radio/radio-genres.json` pins all 200 entries in the **Genres**
 section of [MusicBrainz popular tags](https://musicbrainz.org/tags?show_list=1)
 in displayed order (2026-12-13). Counts are tag upvotes minus downvotes, not
 listener counts. Join exact decoded names to the [official genre list](https://musicbrainz.org/genres)
 for MBIDs. Ignore **Other tags**. Do not filter against a recommender bundle.
 Station `genres` contains MusicBrainz names; the preview records
-`genre_model: musicbrainz-top-100-2026-12-13`. Standalone description
+`genre_model: musicbrainz-top-200-2026-12-13`. Standalone description
 benchmarks still use the original text-only prompts.
 
 Use one forward judgment. Only unknown or missing evidence gets a fallback:
