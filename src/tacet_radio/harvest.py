@@ -82,7 +82,13 @@ class PublicConnection(HTTPConnection):
             self.sock = TLS.wrap_socket(self.sock, server_hostname=self.host)
 
 
-def fetch(url: str, limit: int, *, page: bool = False) -> tuple[bytes, HTTPMessage, str] | None:
+class IcyConnection(PublicConnection):
+    def putrequest(self, method, url, **kwargs):
+        super().putrequest(method, url, **kwargs)
+        self.putheader('Icy-MetaData', '1')
+
+
+def fetch(url: str, limit: int, *, page: bool = False, icy: bool = False) -> tuple[bytes, HTTPMessage, str] | None:
     seen = set()
     deadline = monotonic() + 18
     for _ in range(5):
@@ -100,7 +106,8 @@ def fetch(url: str, limit: int, *, page: bool = False) -> tuple[bytes, HTTPMessa
             if monotonic() >= deadline:
                 break
             LAST[host] = monotonic()
-            result = _get(PublicConnection(parts), quote(target, safe="/%?:@!$&'()*+,;=[]"),
+            connection = IcyConnection if icy else PublicConnection
+            result = _get(connection(parts), quote(target, safe="/%?:@!$&'()*+,;=[]"),
                           deadline, 6, limit, False)
         if not result:
             break

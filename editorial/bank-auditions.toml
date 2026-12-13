@@ -1,0 +1,38 @@
+# Proposed starting points for listening, not featured or release decisions.
+# Use an original member ID so the preferred rendition can change independently.
+
+[somafm]
+# https://somafm.com/sonicuniverse/aboutyourdj.html
+"rb-1af8ac87-214a-46ef-996a-289bdd05a672" = "Sonic Universe — Nitya’s personal jazz and electronic selections"
+"rb-000f6a5e-fdbb-489c-90c5-89fd4c9e1113" = "Groove Salad — ambient and downtempo, with a lossless option"
+"rb-86d4122b-8c50-4515-8824-4f91bb7fc8de" = "ThistleRadio — Celtic music beyond a generic folk mix"
+"rb-9614f116-0601-11e8-ae97-52543be04c81" = "Suburbs of Goa — South Asian sounds and electronic production"
+
+[caprice]
+"rb-702eca2f-0aa0-4f08-9747-45f2abb244cd" = "Music of Siberia & Mongolia — a regional focus rarely named in the catalog"
+# http://radcap.ru/concrete.html
+"rb-ab0c15bf-5571-4bdd-a96d-5869111e33c5" = "Musique concrète — composition with recorded sound"
+"rb-081e2c8b-f332-4cdd-84aa-28dea2961bc8" = "Style & Sound ECM Records — jazz through the lens of a label, not a decade"
+"rb-8062ce17-e8a0-44d1-910e-7ca0096e0174" = "African Folk — check the range of traditions behind a broad label"
+"rb-ee052392-bb7d-41da-a0f2-9d27f45aedb4" = "Gregorian Chant — early sacred vocal repertoire"
+
+[fluxfm]
+"rb-862a71d5-324a-47c6-9eba-6f55d15b7de1" = "Listen to Berlin — local artist discovery"
+# https://www.fluxfm.de/sound-of-berlin
+"rb-5dadb865-c46a-11e9-8502-52543be04c81" = "Sound of Berlin — compare the city’s club scene with its broader artist mix"
+
+[radio-art]
+"rb-9da93993-ec49-4ca6-9279-c47b7e80cf28" = "Flamenco — compare the guitar repertoire with the broader acoustic channels"
+"rb-67b4108d-0947-4fe1-bd47-0a4500d13811" = "Songs & Lieder — intimate vocal works rather than orchestral highlights"
+
+[radio-bob]
+# https://www.radiobob.de/wacken-radio-by-radio-bob
+"rb-a47c1037-d9d8-4904-adfd-0ebb69e9b80a" = "Wacken Radio — a metal festival’s own perspective"
+# https://www.radiobob.de/bobs-newcomer-stream
+"rb-5a916d1f-6d93-4e02-9114-a8ca6aaf6c73" = "Newcomer — test emerging rock against the familiar catalog"
+
+[australian-digital]
+"rb-0eaca10e-0a1b-4333-b4d0-704c7ecb483d" = "Aussie Hip Hop — Australian rap rather than an international hits feed"
+"rb-a2710686-ac8b-4ad5-aaa0-4e3aebbb3a0b" = "Islands Music — investigate Pacific repertoire and geographic breadth"
+
+# Exclusively stays browsable by artist. No single artist selected to stand in for that bank.

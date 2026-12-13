@@ -350,6 +350,33 @@ registry snapshot. No downloads, model calls or changes to station identities.
   These are listening suggestions, not featured picks. Stream URLs can expire;
   keep the artifacts local and regenerate after refreshing the intake.
 
+## Large channel banks
+
+After `listening`, sample the seven explicitly scoped channel banks in
+`src/tacet_radio/onair.py`. Hosting platforms such as laut.fm are not banks.
+Run `uv run python -m tacet_radio.onair first --live` and repeat with `second`
+at another point in time. Each pass requests ICY metadata for the preferred
+non-HLS URL (36 KiB per response, at most one playlist wrapper), caching only
+observations under `.cache/onair-v1/`. Omit `--live` to require a complete
+cache. Snapshot names are cache slots, not promises of elapsed time or distinct
+tracks. Archive the cache before sampling afresh. A title or station ID is
+self-reported evidence, not an audio fingerprint or proof of musical quality.
+
+`uv run python -m tacet_radio.banks` works offline. `data/banks.json` indexes
+only the bank subset of `data/listening.json`. Look up every channel member
+there for original IDs, verified streams and alternates. This is a reversible
+browse view, not a change to station identities. A common provider-specific
+mount needs a matching on-air name or track, except for SomaFM's explicit
+channel slugs. Ambiguous groups remain separate. Inspect `unresolved` and
+`possible_fallback` before relying on directory names.
+
+`editorial/bank-auditions.toml` proposes starting points for listening, with
+reasons, not featured status. `data/banks.m3u8` rotates those suggestions
+across banks, using the preferred rendition. Channels not in this playlist
+remain accessible in the index, including the single-artist feeds. Neither
+output is published. If a referenced member disappears or two suggestions
+resolve to one channel, revisit the proposals rather than silently substituting.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.
