@@ -38,6 +38,48 @@ candidate services. A Windsor-labelled listing advertises Toronto's HLS feed;
 it is held independently of the other Windsor streams. These mappings are
 based on directory evidence, not verified audio.
 
+## Triage before enrichment
+
+```sh
+mkdir -p .cache
+uv run python -m tacet_radio.triage > .cache/triage.json
+```
+
+This reads the registry in read-only mode. It does not contact any services,
+change identities or approve stations. Use `--db` for a different registry.
+`queues` assigns every present, eligible ID exactly once. For a first pass,
+use **only** `queues.ready` plus one work item per `cohorts` entry. The
+`assess_together` queue is the flat index of those same IDs, not extra work.
+Keep every member and its unheld streams available for separate verdicts.
+
+| First snapshot queue | Candidate IDs | Meaning |
+| --- | ---: | --- |
+| ready | 58,570 | Assess individually |
+| assess_together | 3,008 | Assess in 1,417 proposed alternate-stream groups |
+| identity_review | 4,698 | Resolve ambiguous stream or identity overlap first |
+| sparse_metadata | 960 | Neither HTTP(S) homepage nor tags |
+| very_low_rate | 797 | All options report ≤48 kbps MP3 or ≤24 kbps otherwise |
+| long_list_name | 47 | Over 150 characters and at least eight commas |
+| possible_demo | 10 | Demo or test stream wording |
+
+That is 59,987 first-pass units instead of 68,090: 1,591 fewer through grouping
+and 6,512 deferred, not deleted. These are not measured model-call or token
+savings. All 42 CBC services are ready. Of 401 benchmark stations with upstream
+UUIDs, 305 are ready, 37 grouped, 53 pending identity review and six pending
+quality review. The sparse queue includes KSDS Jazz 88.3; don't auto-reject it.
+
+`identity_evidence` lists overlapping sets, not transitive merges. Stream keys
+use original and resolved URLs, retaining queries. Grouped assessments require
+an isolated set of provisional IDs with matching country, normalized homepage
+and name (ignoring trailing audio labels), no conflicting supplied region or
+coordinates, and at least one option without quality concerns. A shared endpoint
+alone only suggests review. Held sources supply no evidence.
+
+`bulk_review` highlights 25+ distinct normalized names with a common two-word
+prefix and homepage host. The 58 series (3,636 IDs) include both themed streams
+and BBC regional services. This is an overlapping editorial view, never a
+network assignment or a reason to suppress a broadcaster on its own.
+
 ## Reproduce the intake audit
 
 For a comparison, pass a published v3 `data/catalog.json` as a benchmark. The first command downloads community metadata, **not**
@@ -94,8 +136,8 @@ languages, regions, broadcasters and technical quality before scaling.
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.
 - [x] Build a seed-independent registry, explicit grouping, manual additions,
       individual holds and a regional CBC control set.
-- [ ] Generate duplicate review suggestions using alternate stream evidence.
-      Review unmatched benchmark stations for worthwhile manual additions.
+- [x] Generate alternate-stream suggestions, disjoint work queues and bulk review lists.
+- [ ] Review unmatched benchmark stations for worthwhile manual additions.
 - [ ] Define the editorial rubric and label a representative sample, including
       junk, station farms, niche music, public speech and sparse local listings.
       Measure false exclusions and saved work before adopting more filters.
