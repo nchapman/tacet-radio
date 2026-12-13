@@ -3,7 +3,9 @@ import json
 import pytest
 import requests
 
-from tacet_radio.editorial import QUOTAS, classify, main, request_for, select, validate
+from tacet_radio.editorial import (
+    QUOTAS, REVISED, classify, main, request_for, same_inputs, select, transitions, validate,
+)
 
 
 def distribution():
@@ -74,6 +76,26 @@ def test_prompt_only_includes_editorial_evidence():
     assert request_for(group) == payload
 
 
+def test_paired_run_requires_identical_evidence_not_identical_models_or_rubrics():
+    group = {'name': 'Local', 'listings': {}}
+    baseline = [{'stratum': 'sample', 'id': 'a', 'state': request_for(group)['state']}]
+    selected = [('sample', 'a')]
+    payloads = {'a': request_for(group, 'google/gemini-decision-1', REVISED)}
+    assert same_inputs(baseline, selected, payloads)
+    assert not same_inputs(baseline, [('later', 'a')], payloads)
+    assert not same_inputs([], selected, payloads)
+    payloads['a']['state']['name'] = 'Different'
+    assert not same_inputs(baseline, selected, payloads)
+
+
+def test_previous_unknowns_are_separate_from_new_abstentions():
+    old = [{'choice': c} for c in ('unknown', 'high', 'unknown')]
+    new = [{'choice': c} for c in ('medium', 'unknown', 'unknown')]
+    table = transitions(old, new)
+    assert table['unknown'] == {'medium': 1, 'unknown': 1}
+    assert table['high'] == {'unknown': 1}
+
+
 def test_missing_or_invalid_probabilities_are_not_unknown_decisions():
     data = distribution()
     probs = data['answers']['quality']['probabilities']
@@ -106,3 +128,5 @@ def test_unknown_is_cached_with_all_scores_but_not_credentials(tmp_path, monkeyp
     assert classify(payload, tmp_path, None) == result
     with pytest.raises(ValueError, match='Uncached'):
         classify({**payload, 'model': 'other'}, tmp_path, None)
+    with pytest.raises(ValueError, match='Uncached'):
+        classify({**payload, 'questions': {'quality': REVISED}}, tmp_path, None)

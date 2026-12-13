@@ -160,6 +160,44 @@ check for familiarity bias against independent stations. One Low choice had
 only a name, country and language. Test richer evidence against human labels
 before using these decisions to drop or feature stations.
 
+### Same-input comparison: revised rubric
+
+`--rubric revised` separates a credible listener offering (Medium) from an
+unclear identity or format (Unknown). High needs a specific editorial reason to
+listen. Low requires positive evidence of junk. `--baseline` verifies the IDs,
+strata and exact station evidence before any calls; the old labels are used only
+for the `transitions` table. Default rubric remains `original` for replay.
+
+```sh
+uv run python -m tacet_radio.editorial --rubric revised --model liquid/d1.3-ultra \
+  --baseline .cache/editorial-replay.json > .cache/liquid-paired.json
+uv run python -m tacet_radio.editorial --rubric revised --model google/gemini-decision-1 \
+  --baseline .cache/editorial-replay.json > .cache/gemini-paired.json
+```
+
+As above, uncached decisions require `uv run --env-file .env` and `--live`.
+Both revised runs used the same original 500 candidates, without research notes.
+
+| Model / rubric | Exceptional | High | Medium | Low | Unknown | Cost USD |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Liquid original | 6 | 46 | 111 | 10 | 327 | 0.00557 |
+| Liquid revised | 2 | 11 | 288 | 6 | 193 | 0.00780 |
+| Gemini Decision 1 revised | 0 | 26 | 231 | 5 | 238 | 0.02020 |
+
+Liquid's version was unchanged. Of 327 original abstentions, Liquid moved 140
+to Medium and one to High; Gemini moved 102 to Medium and five to High. Both
+abstained on 166 and both chose Medium for 83. Neither selected Low for any of
+these 327. Across all 500 the models agreed on 394; 86 of the 106 disagreements
+were Medium versus Unknown. The only five agreed Low results were the five
+preselected demo listings, four variants of one demo. This is not evidence for
+automated removal of ordinary candidates.
+
+Gemini flagged Future Radio and Do!! You!!! Radio as High where Liquid abstained.
+But both abstained on Radio Gemini despite its public schedule, and neither
+rated any of the 30 desk-reviewed Unknowns above Medium. A lower abstention
+rate alone is not evidence of improved accuracy. Test the effect of adding
+verified show information before changing catalog policy.
+
 ## Small connectivity pilot
 
 ```sh
