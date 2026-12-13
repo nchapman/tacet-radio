@@ -377,6 +377,40 @@ remain accessible in the index, including the single-artist feeds. Neither
 output is published. If a referenced member disappears or two suggestions
 resolve to one channel, revisit the proposals rather than silently substituting.
 
+## Description pilot
+
+`editorial/description-pilot.toml` is a hand-researched sample, not production
+copy. Keys are original source IDs, not URL or display-name matches. Each
+entry has source links and a note on what they establish. Missing `description`
+means insufficient evidence for a distinctive description, not a rejection.
+
+Write one or two short sentences in English. Give the listener a musical
+reason to choose this particular feed: repertoire, a programmer’s choices,
+a local scene or a distinctive format. Keep original names and accents.
+Distinguish a schedule example from a recurring promise, and a network’s
+archive from the channel’s own programming. Never infer sound quality from
+branding, or genre breadth from two track titles.
+
+At the `6908694` listening snapshot, 2,973 of 9,194 cards lacked homepage
+copy, 3,539 had text reused elsewhere in the shortlist inputs, and 2,682 had
+unique text. Reuse can reflect alternate renditions, not just generic copy.
+
+| Cached description | Sample | Musical premise supported by cache alone | Draft after research |
+| --- | ---: | ---: | ---: |
+| Unique | 6 | 2 | 6 |
+| Reused | 8 | 3 | 6 |
+| Absent | 2 | 0 | 2 |
+
+These are editorial judgments on 16 deliberately varied cards from 13 reported
+countries, not a blind evaluation or a catalog-wide yield estimate. `baseline`
+refers to the musical premise, not every detail in the finished draft. The
+pilot used 23 web fetch attempts and five searches, retaining 19 source URLs.
+No paid OpenRouter inference was requested; research and writing costs were
+not metered in dollars. Before scaling, measure retrieval and generation cost
+per supported draft on a separate stratified sample. Prioritize station-owned
+channel and schedule pages; retain the supporting excerpts alongside any
+automatically drafted claims. Keep this pilot separate from release decisions.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.

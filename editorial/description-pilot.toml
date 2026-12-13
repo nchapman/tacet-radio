@@ -1,0 +1,96 @@
+# Drafts keyed by original station ID. Notes record evidence and its limits, not public copy.
+# baseline: would the cached homepage description alone support the musical premise?
+
+[rb-a509502d-1ba7-4d51-9791-0be5a7d5ec34]
+baseline = false
+sources = ["https://www.kexp.org/shows/"]
+note = "The homepage describes the nonprofit. The shows index identifies the youth programmers and El Sonido’s repertoire."
+description = "Seattle’s KEXP gives young DJs the controls on 90.TEEN. On El Sonido, music from across the Americas runs from nu-cumbia and reggaeton to indie rock."
+
+[rb-bae70c5c-9f3f-42fc-a83d-6c13920590e0]
+baseline = false
+sources = ["https://www.kioskradio.com/"]
+note = "The cached description gives the setting. Featured episodes include Or:la & K Wata and Easy Bites with NVST."
+description = "From a wooden kiosk in Brussels’ Parc Royal, DJs play back-to-back sets of dub, minimal and techno. Shows like Easy Bites make room for conversation between records."
+
+[rb-9c4f0a0e-84c2-44f8-a53d-cd2850981a59]
+baseline = true
+sources = ["https://supertrova.com/"]
+note = "The station names both artists and all three styles. No claim about the frequency of either artist."
+description = "SuperTrova pairs the trova of Silvio Rodríguez with the rock of Héroes del Silencio, following Spanish-language songwriters across both traditions."
+
+[rb-9625d0fa-0601-11e8-ae97-52543be04c81]
+baseline = false
+sources = ["https://www.concertzender.nl/programma_genre/oude-muziek/"]
+note = "The theme-channel selector labels Oude Muziek non-stop. Individual programs on the genre page are not necessarily on this stream."
+description = "Concertzender’s continuous early music stream offers a broader alternative to its separate channels for Gregorian chant, Bach and Baroque music."
+
+[rb-961d5b7f-0601-11e8-ae97-52543be04c81]
+baseline = true
+sources = ["https://www.fmr.co.za/"]
+note = "Station introduction and concert posts, including the live broadcast of Beethoven Unbound."
+description = "Fine Music Radio mixes classical music and jazz from its studios at Cape Town’s Artscape theatre complex. Its concert broadcasts have included Beethoven Unbound."
+
+[rb-f50d93d5-590c-11e8-b0ce-52543be04c81]
+baseline = false
+sources = ["https://radiobatuta.ims.com.br/radios/mpb"]
+note = "The MPB schedule explicitly names the curators, Música em 78 rpm and Música instrumental brasileira. This is not the Clássico feed."
+description = "Luiz Fernando Vianna and Mario Tavares trace Brazilian popular music from the Instituto Moreira Salles collection of 78s to the streaming era, with dedicated hours for instrumental music."
+
+[rb-93a6837a-8a0a-404b-8c9b-748f2cf51285]
+baseline = false
+sources = ["https://www.jazzradiobymaestro.com/about"]
+note = "Steamin’ is one of four named moods curated by DJ Maestro. No channel-specific repertoire found here. Check a playlist before inferring tempo, era or style from the name."
+
+[rb-bc67e55c-26b9-4426-8412-8c16032694be]
+baseline = true
+sources = ["https://www.naimaudio.com/news/naim-radio", "https://community.naimaudio.com/t/new-naim-radio-stations-plus-a-radio-upgrade-for-all-naim-streaming-systems/12569?page=5"]
+note = "The label catalog is the premise. The station announcement distinguishes the general mix from the jazz and classical feeds. No HD claim for this AAC endpoint."
+description = "Naim Radio draws from the Naim Records catalogue, moving between singer-songwriters, jazz, electronica and classical recordings on the same stream."
+
+[rb-1af8ac87-214a-46ef-996a-289bdd05a672]
+baseline = true
+sources = ["https://somafm.com/sonicuniverse/", "https://somafm.com/sonicuniverse/aboutyourdj.html"]
+note = "Channel overview and Nitya’s profile: personal CD collection, artist-supplied soundboard recordings."
+description = "Sonic Universe explores the experimental edges of modern jazz. Music director Nitya draws on his own CD collection and live recordings supplied by the musicians."
+
+[rb-a47c1037-d9d8-4904-adfd-0ebb69e9b80a]
+baseline = false
+sources = ["https://www.radiobob.de/wacken-radio-by-radio-bob"]
+note = "Launch announcement names both partners. Stream identifies as Wacken Nonstop, so do not promise the interviews or festival news advertised at launch."
+description = "Radio BOB! and Germany’s Wacken Open Air festival built this heavy metal channel around music from the festival’s first three decades."
+
+[rb-1909f412-f4d4-4edd-9ea2-50a288183ba0]
+baseline = false
+sources = ["https://ottava.jp/ottava"]
+note = "Homepage says classical only. About page specifies 楽章単位や抜粋 and live daytime presenters who take requests."
+description = "Japan’s OTTAVA plays individual movements and excerpts from classical works. Daytime presenters choose music live, read listeners’ messages and take requests."
+
+[rb-93dcd01e-889b-48d4-9727-d7b2713e540e]
+baseline = true
+sources = ["https://balaibudayaminomartani.weebly.com/"]
+note = "Cached site metadata names gamelan and wayang performances. The community centre gives its location in Sleman, Yogyakarta."
+description = "BBM FM broadcasts gamelan music and wayang puppet theatre from a community arts centre in Minomartani, near Yogyakarta."
+
+[rb-cb9d0283-160c-40a6-8322-f59f90bc3975]
+baseline = false
+sources = ["https://radioalhara.net/"]
+note = "Bethlehem comes from site metadata. Schedule examples are archived programs, not a claim about regular slots or a fixed format."
+description = "Bethlehem’s Radio alHara revisits past broadcasts alongside interviews and DJ sets. Its archive ranges from DJ Sotusura’s MF DOOM set to music from Brazilian telenovelas of the 1970s and ’80s."
+
+[rb-b6db04b9-34ab-402d-977f-3fc027cabcf0]
+baseline = false
+sources = ["https://www.imer.mx/opus/"]
+note = "IMER station profile: coverage of more than twenty seasons of the city philharmonic and weekly space for Mexican orchestras and ensembles."
+description = "Opus 94 follows Mexico City’s classical music scene, covering the city’s Philharmonic Orchestra and giving Mexican orchestras and ensembles weekly airtime."
+
+[rb-9688e8bd-005b-4820-9568-cad1a7ea335f]
+baseline = false
+sources = ["https://www.radioisaforeigncountry.org/", "https://www.radioisaforeigncountry.org/mixtapes"]
+note = "The homepage slogan alone says little. Mixtapes RIAFC171 and Air Tapes from Ethiopia & India document the material; avoid promising a particular broadcast."
+description = "This experimental station in New Orleans collects sounds from the radio dial and the field. Its mixtapes include broadcasts taped in Ethiopia and India and field recordings from Southeast Asia."
+
+[rb-0eaca10e-0a1b-4333-b4d0-704c7ecb483d]
+baseline = false
+sources = ["http://www.australiandigitalradio.com/"]
+note = "Network coverage copy, not a music policy. Both on-air samples identified Hilltop Hoods tracks. That supports the Aussie Hip Hop label but not a claim about the breadth of this channel."
