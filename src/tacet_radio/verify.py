@@ -166,16 +166,18 @@ def check_stream(url: str, fetch: Callable, ffprobe: str) -> Row:
 
 
 def verify(options: dict[str, dict[str, str]], *, fetch: Callable | None = None,
-           workers: int = 12, refresh: bool = False, retry_failed: bool = False) -> Row:
+           workers: int = 12, refresh: bool = False, retry_failed: bool = False,
+           cache: Path | None = None) -> Row:
     """Cache successes and failures separately per input URL, never per decision."""
     ffprobe = shutil.which('ffprobe') if fetch else None
     if fetch and not ffprobe:
         raise RuntimeError('Live verification requires ffprobe on PATH')
+    cache = CACHE if cache is None else cache
     if fetch:
-        CACHE.mkdir(parents=True, exist_ok=True)
+        cache.mkdir(parents=True, exist_ok=True)
 
     def cached(url: str) -> Row:
-        path = CACHE / (hashlib.sha256(url.encode()).hexdigest() + '.json')
+        path = cache / (hashlib.sha256(url.encode()).hexdigest() + '.json')
         if not refresh and path.exists():
             previous = json.loads(path.read_text())
             if previous['verified'] or not retry_failed:

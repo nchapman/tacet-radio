@@ -33,11 +33,12 @@ def batches():
 
 def test_combine_batches_keeps_station_and_curator_order_separate(batches):
     parts, view = batches
-    decisions = {'featured': ['c'], 'collections': {'concerts': ['c', 'a']}}
+    concerts = {'name': 'Concerts', 'description': 'Live jazz.', 'station_ids': ['c', 'a']}
+    decisions = {'featured': ['c'], 'collections': {'concerts': concerts}}
     catalog, audit = assemble(parts, view, decisions, {'a': {'network_id': 'public'}}, {})
     assert [s['id'] for s in catalog['stations']] == ['a', 'c']
     assert catalog['complete'] and catalog['station_count'] == 2
-    assert catalog['featured'] == ['c'] and catalog['collections'] == decisions['collections']
+    assert catalog['featured'] == ['c'] and catalog['collections'] == [{'id': 'concerts', **concerts}]
     assert catalog['stations'][0]['network_id'] == 'public'
     assert audit['status'] == {'routine': 1, 'draft': 2}
     assert audit['comparisons'] == [{'kind': 'primary', 'value': 'jazz', 'stations': ['a', 'c']}]
@@ -91,7 +92,7 @@ def test_reject_malformed_artwork_digest_before_reading(batches, tmp_path, key):
         assemble(parts, view, {}, {}, {}, root=tmp_path)
 
 
-@pytest.mark.parametrize('bad', [{'featured': ['a', 'a']}, {'collections': {'x': ['b']}},
+@pytest.mark.parametrize('bad', [{'featured': ['a', 'a']}, {'collections': {'x': {'name': 'X', 'description': 'X', 'station_ids': ['b']}}},
                                  {'holds': {'a': 'check feed'}, 'featured': ['a']},
                                  {'holds': {'a': ''}}, {'holds': {'missing': 'test'}}, {'picks': []}])
 def test_reject_invalid_editorial_references(batches, bad):

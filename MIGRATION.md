@@ -767,6 +767,43 @@ ordered collection members. References use listening-card IDs and must resolve
 in the assembled preview. Network IDs come only from explicit assignments in
 `editorial/stations.toml`. None of these operations publishes a catalog.
 
+## Stage a local release candidate
+
+```sh
+# A partial build is for integration testing only. Use a new output directory.
+uv run python -m tacet_radio.release --partial --live --output data/preview-v4
+# Full coverage required; reuse final playback checks from the last 24 hours.
+uv run python -m tacet_radio.release --output data/release-candidate
+```
+
+Both commands reassemble numbered batches and editorial decisions locally;
+optional positional batch paths work as for `assemble`. `--live` rechecks all
+preview streams using bounded fetches and local ffprobe, without paid calls.
+Final results live in `.cache/release-checks-v1`, separate from intake. Missing,
+expired, future or mismatched checks block staging. Failed streams are omitted;
+working alternatives are ranked using fresh audio measurements. A station with
+no playable stream is reported and omitted unless featured or collected, in
+which case staging fails with the reference that needs repair. A successful
+sample is not a guarantee of continuous or global playback.
+
+The command stages a **new directory** as a unit. It never uploads, replaces
+`data/catalog.json` or changes Tacet. Contents:
+
+- `catalog.json`, schema 4: generation time, partial-preview flag, genre model,
+  station count, ordered featured IDs and stations. Each station retains the
+  edited name, description, genre list, content type, country, homepage, source
+  IDs, explicit network ID, artwork and colors. `featured` is a boolean per
+  station. `urls` mirrors `streams` order, with `checked_at` on each stream.
+  `radiobrowser` is an array of non-held upstream claims (UUID, country code,
+  state, language and coordinates), not a synthetic location or a v3 object.
+- `collections.json`, schema 1: `collections` is an ordered array of objects
+  with `id`, `name`, `description` and ordered `station_ids`. Define one
+  `[collections.slug]` table per collection in `editorial/catalog.toml`.
+  Overlap between collections is allowed. Duplicate, empty or dangling picks
+  are not. Rerun offline for editorial edits while checks remain fresh.
+- `artwork/`: only the referenced, hash-checked PNGs. Keep these relative paths
+  intact. The v3 consumer must be updated before adopting this bundle.
+
 ## Implementation backlog
 
 - [x] Audit a full snapshot offline against the published catalog and CBC controls.
@@ -783,7 +820,7 @@ in the assembled preview. Network IDs come only from explicit assignments in
       retain outage retries and alternate stream candidates.
 - [x] Write and verify titles, factual descriptions, content types and pinned MusicBrainz genres together.
 - [x] Cache preview artwork and extract dominant colors.
-- [ ] Require a recently verified playable stream for publication.
+- [x] Require a recently verified playable stream for local release staging.
 - [ ] Reassess the 42 Tacet editorial picks, explicit network mappings and nine ordered
       collections. Validate references offline; never infer featured from source,
       network or collection membership.

@@ -4,5 +4,9 @@ featured = []
 # Station ID = reason to defer. A hold does not delete evidence or stream alternatives.
 [holds]
 
-# Collection ID = ordered list of station IDs. Membership never implies featured.
+# Collection and station order are preserved. Membership never implies featured.
 [collections]
+# [collections.morning]
+# name = "Sunday Morning"
+# description = "First coffee, open windows and an acoustic start."
+# station_ids = ["station-id"]

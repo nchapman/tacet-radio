@@ -35,9 +35,14 @@ def curate(stations, decisions, identities):
         raise ValueError('Stale hold or missing hold reason')
     available = ids - holds.keys()
     featured = ordered(decisions.get('featured', []), available, 'featured')
-    for name, members in collections.items():
-        if not name.strip() or not ordered(members, available, name):
-            raise ValueError(f'Empty collection: {name}')
+    collection_list = []
+    for name, item in collections.items():
+        if (not re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*', name) or not isinstance(item, dict)
+                or item.keys() != {'name', 'description', 'station_ids'}
+                or not nonempty(item['name']) or not nonempty(item['description'])
+                or not ordered(item['station_ids'], available, name)):
+            raise ValueError(f'Invalid collection: {name}')
+        collection_list.append({'id': name, **item})
     kept = []
     for s in stations:
         if s['id'] not in available:
@@ -48,7 +53,7 @@ def curate(stations, decisions, identities):
             raise ValueError(f'Conflicting explicit networks for {s["id"]}')
         kept.append({**s, 'network_id': next(iter(networks), None)})
     return {'preview': True, 'genre_model': GENRE_VERSION, 'station_count': len(kept),
-            'stations': kept, 'featured': featured, 'collections': collections}
+            'stations': kept, 'featured': featured, 'collections': collection_list}
 
 
 def comparisons(stations, banks):
@@ -130,15 +135,7 @@ def main():
     parser.add_argument('--partial', action='store_true', help='allow a contiguous prefix of the listening view')
     parser.add_argument('batches', nargs='*', type=Path, help='ordered batches; defaults to all numbered batches')
     args = parser.parse_args()
-    paths = args.batches or sorted((p for p in ROOT.glob('*.json') if re.fullmatch(r'\d+-\d+', p.stem)),
-                                   key=lambda p: int(p.stem.split('-')[0]))
-    view = json.loads(Path('data/listening.json').read_text())
-    decisions = tomllib.loads(Path('editorial/catalog.toml').read_text())
-    identities = tomllib.loads(Path('editorial/stations.toml').read_text())['stations']
-    channels = json.loads(Path('data/banks.json').read_text())['channels']
-    banks = {member: key for key, channel in channels.items() for member in channel['members']}
-    catalog, audit = assemble((json.loads(p.read_text()) for p in paths), view, decisions, identities,
-                              banks, partial=args.partial)
+    catalog, audit, view = load(args.batches, args.partial)
     picks = list(dict.fromkeys(k for group in audit['comparisons'] for k in group['stations']))
     listening = playlist(view, picks)
     write_json_atomic(ROOT / 'catalog-preview.json', catalog)
@@ -146,6 +143,19 @@ def main():
     (ROOT / 'comparisons.m3u8').write_text(listening, encoding='utf-8')
     print(f"{audit['processed']}/{audit['total']} processed; {catalog['station_count']} stations; "
           f"{len(audit['comparisons'])} comparison groups; {len(picks)} auditions")
+
+
+def load(batches, partial):
+    paths = batches or sorted((p for p in ROOT.glob('*.json') if re.fullmatch(r'\d+-\d+', p.stem)),
+                                   key=lambda p: int(p.stem.split('-')[0]))
+    view = json.loads(Path('data/listening.json').read_text())
+    decisions = tomllib.loads(Path('editorial/catalog.toml').read_text())
+    identities = tomllib.loads(Path('editorial/stations.toml').read_text())['stations']
+    channels = json.loads(Path('data/banks.json').read_text())['channels']
+    banks = {member: key for key, channel in channels.items() for member in channel['members']}
+    catalog, audit = assemble((json.loads(p.read_text()) for p in paths), view, decisions, identities,
+                              banks, partial=partial)
+    return catalog, audit, view
 
 
 if __name__ == '__main__':
