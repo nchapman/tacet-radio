@@ -115,6 +115,23 @@ def test_shared_site_and_channel_subtitle_do_not_create_depth():
     assert not rows and audit['one']['duplicates'] == {'b': 'a'}
 
 
+def test_cdnstream_bitrate_variants_do_not_create_depth():
+    stations = cards('abcdef')
+    for station, delivery in zip(stations, ['2447_96.aac', '2447_192.mp3', '2448_192.mp3']):
+        station['urls'] = ['https://ais-sa2.cdnstream1.com/' + delivery]
+    rows, audit = sequence(stations, [brief('one')], {'one': fits('abcdef')}, {})
+    assert not rows and audit['one']['duplicates'] == {'b': 'a'}
+
+
+def test_branded_mirrors_with_matching_site_stems_share_one_slot():
+    stations = cards('abcdef')
+    stations[0].update(name='Funky Corner Radio UK', homepage='https://funkycorner.uk/')
+    stations[1].update(name='Funky Corner Radio', homepage='https://funkycorner.it/')
+    stations[2].update(name='Funky Corner Jazz', homepage='https://funkycorner.it/jazz')
+    rows, audit = sequence(stations, [brief('one')], {'one': fits('abcdef')}, {})
+    assert not rows and audit['one']['duplicates'] == {'b': 'a'}
+
+
 def test_duplicate_ids_rejected():
     with pytest.raises(ValueError, match='Duplicate station'):
         sequence(cards('aa'), [], {}, {})

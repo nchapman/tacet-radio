@@ -29,6 +29,10 @@ def _signals(station, bank):
     urls = set(station.get('urls', []))
     urls.update(s['url'] for s in station.get('streams', []))
     identity = {('url', key) for url in urls if (key := normalize_url(url))}
+    # Same CDNStream channel, different bitrate/codec. Keep both catalog cards.
+    mounts = {match[1] for _, key in identity
+              if (match := re.fullmatch(r'(ais-sa2\.cdnstream1\.com/\d+)_\d+\.(?:mp3|aac)', key))}
+    identity.update(('cdnstream', mount) for mount in mounts)
     identity.update(('source', key) for key in station.get('source_ids', []))
 
     # Strip delivery labels but retain editions, frequencies and channel numbers.
@@ -38,6 +42,11 @@ def _signals(station, bank):
     if title:
         identity.add(('title', title))
         if host:
+            # Brand-only stations can append their site's country suffix.
+            stem, _, suffix = host.partition('.')
+            brand = _key(stem)
+            if len(brand) >= 6 and len(suffix) == 2 and title in {brand, brand + suffix, brand + 'radio' + suffix}:
+                identity.add(('brand-only', brand))
             subtitle = _key(re.split(r'\s+[–—-]\s+|:\s+', name, maxsplit=1)[-1])
             if subtitle:
                 identity.add(('site-channel', host, subtitle))
