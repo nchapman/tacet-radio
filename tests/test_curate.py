@@ -25,6 +25,52 @@ def test_collection_admission_requires_an_exact_feed_citation(update):
     assert result['invalid'] and result['score'] == 0
 
 
+@pytest.mark.parametrize('name', ['corrections', 'review-holds'])
+def test_reject_editorial_changes_during_evaluation(tmp_path, monkeypatch, name):
+    monkeypatch.chdir(tmp_path)
+    editorial = tmp_path / 'editorial'
+    editorial.mkdir()
+    (editorial / 'stations.toml').write_text('[stations]')
+    (editorial / 'review-holds.toml').write_text('[stations]\n[fits]')
+    (editorial / 'corrections.toml').write_text('')
+    (tmp_path / 'data').mkdir()
+    (tmp_path / 'data/banks.json').write_text('{"channels":{}}')
+    preview = {'stations': [], 'featured': [], 'collections': []}
+    monkeypatch.setattr(curate.refine, 'build', lambda **kw: (preview, {'inputs': {}, 'snapshot': {}}, None))
+    monkeypatch.setattr(curate.checkpoints, 'fingerprint', lambda: {})
+    monkeypatch.setattr(curate.harvest, 'candidates', lambda: {})
+    monkeypatch.setattr(curate, 'briefs', lambda: [])
+
+    def evaluate(*args):
+        (editorial / f'{name}.toml').write_text('[stations]\n[fits]\n[changed]')
+        return {}, {}
+
+    monkeypatch.setattr(curate, 'evaluate', evaluate)
+    with pytest.raises(ValueError, match='changed while curating'):
+        curate.build()
+
+
+def test_review_hold_does_not_silently_remove_a_featured_or_different_primary():
+    card = {'id': 'a', 'source_ids': ['a', 'b']}
+    assert not curate.reviewed_stations([card], {'a': 'bad evidence'}, [])
+    assert curate.reviewed_stations([card], {}, []) == [card]
+    for held, featured in [('b', []), ('a', ['a'])]:
+        with pytest.raises(ValueError, match='Review hold conflicts'):
+            curate.reviewed_stations([card], {held: 'bad evidence'}, featured)
+
+
+def test_copy_correction_requires_matching_draft_and_can_only_remove_tags():
+    edits = {'rb-a': {'before': STATION['description'], 'description': 'Early folk recordings.',
+                      'remove_genres': ['folk']}}
+    card = STATION.copy()
+    assert curate.correct([card], edits) == ['rb-a']
+    assert card == {**STATION, 'description': 'Early folk recordings.', 'genres': []}
+    assert curate.correct([card], edits) == []
+    edits['rb-a']['genres'] = ['pop']
+    with pytest.raises(ValueError, match='Invalid copy correction'):
+        curate.correct([STATION.copy()], edits)
+
+
 def test_fit_includes_listener_context_but_not_retrieval_or_ordering_hints():
     revised = {**BRIEF, 'sequence': 'Open with cylinders.', 'pattern': 'rare'}
     request = curate.fit_request(BRIEF, RUN)

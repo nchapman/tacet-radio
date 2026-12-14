@@ -15,6 +15,10 @@ _SERVICE_FEEDS = {
         ('Radio Monte Carlo - Bossa Nova',
          'https://mc-mcbossa.hostingradio.ru/mcbossa96.aacp?listening-from-radio-garden=1645969315'),
     },
+    'imer.mx/tropicalisima': {
+        ('Tropicalísima 660', 'https://s2.mexside.net/8030/stream'),
+        ('Tropicalísima 660', 'https://securestreams7.autopo.st/?uri=https://s2.mexside.net/8030/stream'),
+    },
     'gnisios.gr': {
         ('Γνήσιος', 'https://streamyourdream.org:8138/stream'),
         ('Gnisios.gr — Γνήσια Ελληνική μουσική από τα παλιά',
@@ -94,7 +98,7 @@ def _channel(url):
         return None
     host, path, query = parts.hostname, parts.path, parts.query
     if host in {'icecast.radiofrance.fr', 'stream.radiofrance.fr'} and query in ('', 'id=radiofrance'):
-        pattern = (r'/([a-z0-9]+)-hifi\.aac' if host == 'icecast.radiofrance.fr'
+        pattern = (r'/([a-z0-9]+)-(?:hifi\.aac|midfi\.mp3)' if host == 'icecast.radiofrance.fr'
                    else r'/([a-z0-9]+)/\1(?:_hifi)?\.m3u8')
         if match := re.fullmatch(pattern, path):
             return 'radiofrance', match[1]
@@ -107,6 +111,21 @@ def _channel(url):
                 return 'laut.fm', match[1]
     if query:
         return None
+    if host == 'direct.fipradio.fr':
+        if match := re.fullmatch(r'/live/(fip[a-z0-9]*)-hifi\.aac', path):
+            return 'radiofrance', match[1]
+    if host == 'icecast.vrtcdn.be':
+        if match := re.fullmatch(r'/(stubru(?:_[a-z0-9]+)?)(?:-(?:mid|high)\.mp3|\.aac)', path):
+            return host, match[1]
+    if host in {'live.radioart.com', 'air-tunein.radioart.com'}:
+        if re.fullmatch(r'/f[A-Za-z0-9_]+\.mp3', path):
+            return 'radioart', path
+    if match := re.fullmatch(r'([a-z0-9]+)\.stream\.publicradio\.org', host):
+        if path in {f'/{match[1]}.aac', f'/{match[1]}.mp3'}:
+            return host, match[1]
+    if host == 'dancewave.online':
+        if match := re.fullmatch(r'/(dance|retrodance)\.(?:flac\.ogg|opus|ogg|aac|mp3)', path):
+            return host, match[1]
     if host == 'stream.radioparadise.com':
         if match := re.fullmatch(r'/([a-z0-9]+)(?:-(?:32|128|192|320|flacm?))?', path):
             return host, match[1]

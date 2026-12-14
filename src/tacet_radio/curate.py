@@ -136,8 +136,45 @@ def evaluate(stations, runs, items, token, budget, workers):
     return genres, judgments
 
 
+def correct(stations, edits):
+    """Apply reviewed copy only to the exact draft, never to future replacements."""
+    applied = []
+    for station in stations:
+        key = station['id']
+        if key not in edits:
+            continue
+        edit = edits[key]
+        if station['description'] != edit['before']:
+            continue
+        removed = edit.get('remove_genres', [])
+        description = edit['description']
+        if (edit.keys() - {'description', 'before', 'remove_genres'} or not isinstance(removed, list)
+                or not set(removed) <= set(staged.GENRES) or not staged.nonempty(description)
+                or not description.isprintable() or description != description.strip() or len(description) > 200):
+            raise ValueError(f'Invalid copy correction: {key}')
+        station.update(description=description, genres=[g for g in station['genres'] if g not in removed])
+        applied.append(key)
+    return applied
+
+
+def reviewed_stations(stations, holds, featured):
+    held = set(holds)
+    kept = []
+    for station in stations:
+        if held.intersection(station['source_ids']):
+            if station['id'] in featured or station['id'] not in held:
+                raise ValueError(f"Review hold conflicts with featured or merged station: {station['id']}")
+            continue
+        kept.append(station)
+    return kept
+
+
 def build(token=None, budget=0, workers=4, *, reconsidered=False):
     items = briefs()
+    holds_path = Path('editorial/review-holds.toml')
+    corrections_path = Path('editorial/corrections.toml')
+    holds = tomllib.loads(holds_path.read_text())
+    corrections = tomllib.loads(corrections_path.read_text())
     runs = {}
     preview, base, _ = refine.build(evidence=runs, reconsidered=reconsidered)
     if preview['collections']:
@@ -147,16 +184,25 @@ def build(token=None, budget=0, workers=4, *, reconsidered=False):
     protected = set(preview['featured']) | set(banks.get('possible_fallback', []))
     protected.update(s['id'] for s in preview['stations'] if any(
         k in identities or not k.startswith('rb-') for k in s['source_ids']))
-    stations, merges = aliases.resolve(preview['stations'], protected, registry=harvest.candidates())
+    candidates = reviewed_stations(preview['stations'], holds['stations'], preview['featured'])
+    stations, merges = aliases.resolve(candidates, protected, registry=harvest.candidates())
     families = {k: g['bank'] for g in banks['channels'].values() for k in g['members']}
     families = {s['id']: families[s['id']] for s in stations if s['id'] in families}
     genres, fits = evaluate(stations, runs, items, token, budget, workers)
     checked = [{**s, 'genres': genres[s['id']]['genres'], 'content_type': genres[s['id']]['content_type']}
                for s in stations]
+    for group in fits.values():
+        for fit in group.values():
+            if reason := holds['fits'].get(fit['request']):
+                fit.update(original_score=fit['score'], score=0, review_hold=reason)
+    applied = correct(checked, corrections)
     collections, audit = sequence(checked, items, fits, families)
-    if checkpoints.fingerprint() != base['inputs'] or items != briefs():
-        raise ValueError('Inputs or collection briefs changed while curating')
+    if (checkpoints.fingerprint() != base['inputs'] or items != briefs()
+            or holds != tomllib.loads(holds_path.read_text())
+            or corrections != tomllib.loads(corrections_path.read_text())):
+        raise ValueError('Inputs or editorial decisions changed while curating')
     report = {'inputs': base['inputs'], 'snapshot': base['snapshot'], 'merges': merges,
+              'review_holds': holds, 'corrections': applied, 'inactive_corrections': sorted(corrections.keys() - set(applied)),
               'genres': genres, 'fits': fits, 'sequence': audit, 'briefs': items, 'families': families,
               'identity_review': identity_review.review(checked, banks)}
     return {**preview, 'stations': checked, 'station_count': len(checked), 'collections': collections}, report

@@ -10,6 +10,7 @@ _CONSENT = {
     'consent', 'gdpr_consent', 'us_privacy',
 }
 _SESSION = {
+    'wssession', 'wsipsercert', 'nyprbrowserid', '_ga', 'signature', 'key-pair-id',
     'listenerid', 'listener_id', 'dlid', 'uid', 'triton-uid', 'usid', 'sbmid',
     'aw_0_req_lsid', 'aw_0_1st.skey', 'session', 'session_id', 'sessionid',
     'playsessionid', 'listeningsessionid', 'downloadsessionid', 'token', 'rj-tok',
@@ -44,6 +45,9 @@ def hold_reason(station: dict, url: str) -> str | None:
 
     if keys & _CONSENT:
         return 'captured-consent'
+    # Some edge URLs carry an expiring signed token rather than a stable route.
+    if any(k == 'zt' and v.startswith('eyJ') and v.count('.') == 2 for k, v in query):
+        return 'signed-edge-token'
     # sid also selects stations on SHOUTcast. Restrict ambiguous keys to known edge patterns.
     if (keys & _SESSION or (host.endswith('.rndfnk.com') and 'sid' in keys)
             or (host.endswith('.stream.laut.fm') and {'uuid', 't302'} <= keys)):

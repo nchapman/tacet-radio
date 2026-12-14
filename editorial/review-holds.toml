@@ -1,0 +1,15 @@
+# Withhold disputed cards without discarding evidence, billing records or stream options.
+[stations]
+rb-98b9743e-33a7-435b-9838-17e0bbbd233a = "Evidence describes the CSOradio series, not carriage by Classical Radio."
+rb-147e6061-0d05-4694-8666-ed9eaa5a462b = "Concert programme listings do not establish the identity of this Ajmide feed."
+rb-bc7c8c5e-0e2f-4c86-b301-05d61d45595c = "Legacy Monde and current Rock disagree about the numbered mount; verify by ear."
+
+# Veto an individual assessment, not a station. New evidence or briefs invalidate the hash.
+[fits]
+0e5c63a020e49dfa808bdd414acd7452ab7e9d7be22e24f75ce38971f7023f8c = "WELH evidence identifies a high school, not a college."
+77c0e7afbc3c7819d9534d89cdd9dfb35efbc18eeb679d80ee8fffb1771eaf39 = "The Curve’s alternate listing is also a high school station."
+cc27b9d62aab4a2082a86123c497ab76cd9f44975b324067419b7e068aa7f0d0 = "Homestead High School is not a college."
+4c362e2a6c44dbf73ecdcae875c602bf106c0140af6dd24e3fcae9b13273ce8d = "Jasper High School is not a college."
+cbea79cd9f42b82967b796bba1d370abef3d05a8aefd8d032c8650828df06ab7 = "Hits and a Beatles show do not establish a classic rock core."
+e216b2d18f708abbee8b41a2053a33f62cf8f17093c45ab3098045989730a0a7 = "Prominent vocals and fast breaks; insufficient evidence of low distraction."
+2f9f82b870908d9e9800d8926b048d9b8a6e0688afaef042d7d5ed8199330d34 = "Likely second delivery of Mouv’ already nominated for Hip-Hop."

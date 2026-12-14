@@ -1,0 +1,83 @@
+name: Playback refresh
+
+on:
+  schedule:
+    - cron: '23 6 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: playback-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      STATE_SHA256: ${{ vars.RADIO_STATE_SHA256 }}
+      AGE_RECIPIENT: ${{ vars.RADIO_STAGE_RECIPIENT }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install playback tools and locked dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends ffmpeg age python3-venv
+          /usr/bin/python3 -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r .github/playback-requirements.txt
+      - name: Require configuration and read one version of private state
+        env:
+          AWS_ROLE_ARN: ${{ vars.RADIO_STATE_ROLE }}
+          AWS_REGION: ${{ vars.RADIO_STATE_REGION }}
+          BUCKET: ${{ vars.RADIO_STATE_BUCKET }}
+          VERSION: ${{ vars.RADIO_STATE_VERSION }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          fail() { echo "Missing or invalid playback configuration; see AUTOMATION.md" >&2; exit 1; }
+          [[ $STATE_SHA256 =~ ^[a-f0-9]{64}$ && -n $VERSION && $VERSION != null ]] || fail
+          [[ -n $AWS_ROLE_ARN && -n $AWS_REGION && -n $BUCKET ]] || fail
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            [[ $AGE_RECIPIENT =~ ^age1[a-z0-9]{58}$ ]] || fail
+          fi
+          # Keep both the OIDC token and AWS CLI role cache local to this step.
+          export HOME
+          HOME=$(mktemp -d)
+          trap 'rm -rf "$HOME"' EXIT
+          export AWS_WEB_IDENTITY_TOKEN_FILE="$HOME/token"
+          curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -ej .value > "$HOME/token"
+          aws s3api get-object --bucket "$BUCKET" --key curation-v1.zip --version-id="$VERSION" \
+            --range bytes=0-536870912 "$RUNNER_TEMP/state.zip" >/dev/null
+      - name: Verify state, reprobe and validate candidate against frozen baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          env -i PATH=/usr/bin:/bin PYTHONPATH=src .venv/bin/python -m tacet_radio.automation refresh \
+            "$RUNNER_TEMP/state.zip" --sha256 "$STATE_SHA256" --output "$RUNNER_TEMP/stage" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Encrypt manual stage for offline review
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -C "$RUNNER_TEMP/stage" -cf - candidate.v1.zip report.json \
+            | age -r "$AGE_RECIPIENT" -o "$RUNNER_TEMP/candidate.tar.age"
+      - name: Retain only ciphertext
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playback-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/candidate.tar.age
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

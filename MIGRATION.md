@@ -915,6 +915,14 @@ service evidence, not just similar titles. Inspect `collection-audit.json` for
 retired IDs and remaining identity leads; upstream listings and URLs survive
 consolidation. No reassessment automatically features a station.
 
+Before sequencing, `editorial/review-holds.toml` excludes unresolved station
+IDs and vetoes specific fit request hashes. These are negative decisions, not
+picks. The audit retains the original fit score and reason. After automatic
+assessment, `editorial/corrections.toml` can replace an exact draft description
+and remove unsupported tags. Check `inactive_corrections` when drafts change.
+After local release review, see [AUTOMATION.md](AUTOMATION.md) to freeze an
+edition for private playback refreshes; no upload occurs during local staging.
+
 An uncertain collection POST stops the run. Do not delete its reservation or
 retry it. After inspecting `collection-usage.jsonl`, you can explicitly abstain
 on that judgment by listing its full request hash in a JSON array at

@@ -76,6 +76,8 @@ def test_bigfm_qualified_bitrate_suffix_and_distinct_siblings():
 
 
 @pytest.mark.parametrize('page,name,url,alias,alternate', [
+    ('imer.mx/tropicalisima', 'Tropicalísima 660', 'https://s2.mexside.net/8030/stream',
+     'Tropicalísima 660', 'https://securestreams7.autopo.st/?uri=https://s2.mexside.net/8030/stream'),
     ('gnisios.gr', 'Γνήσιος', 'https://streamyourdream.org:8138/stream',
      'Gnisios.gr — Γνήσια Ελληνική μουσική από τα παλιά', 'https://streamyourdream.org:8138/stream?.mp3'),
     ('wxyc.org', 'WXYC 89.3', 'http://audio-mp3.ibiblio.org:8000/wxyc.mp3',
@@ -87,7 +89,7 @@ def test_named_service_exceptions_do_not_generalize(page, name, url, alias, alte
     a['genres'] = ['folk']
     assert resolve([a, b], set())[1] == [{'id': 'a', 'aliases': ['b'], 'basis': 'homepage_and_service_feeds'}]
     for other in [dict(b, name=alias + ' 2'), card('b', alternate + '&ch=2', name=alias, page=b['homepage']),
-                  card('b', alternate.replace('.org', '.org.uk'), name=alias, page=b['homepage'])]:
+                  card('b', alternate.replace('://', '://other.'), name=alias, page=b['homepage'])]:
         assert resolve([a, other], set()) == ([a, other], [])
     a['homepage'] = b['homepage'] = 'https://other.org/'
     assert resolve([a, b], set()) == ([a, b], [])
@@ -131,6 +133,10 @@ def test_no_transitive_merges_or_shared_network_page():
 
 
 @pytest.mark.parametrize('left,right', [
+    ('live.radioart.com/fSolo_harp.mp3', 'air-tunein.radioart.com/fSolo_harp.mp3'),
+    ('carbonsound.stream.publicradio.org/carbonsound.mp3', 'carbonsound.stream.publicradio.org/carbonsound.aac'),
+    ('icecast.vrtcdn.be/stubru-mid.mp3', 'icecast.vrtcdn.be/stubru-high.mp3'),
+    ('icecast.vrtcdn.be/stubru_dejarennul.aac', 'icecast.vrtcdn.be/stubru_dejarennul-high.mp3'),
     ('stream.radioparadise.com/beyond-flacm', 'stream.radioparadise.com/beyond-192'),
     ('stream.radiofrance.fr/fip/fip_hifi.m3u8?id=radiofrance', 'icecast.radiofrance.fr/fip-hifi.aac'),
     ('stream.radiofrance.fr/fip/fip.m3u8', 'stream.radiofrance.fr/fip/fip_hifi.m3u8'),
@@ -159,6 +165,12 @@ def test_provider_channel_across_homepages(left, right):
 
 
 @pytest.mark.parametrize('left,right', [
+    ('live.radioart.com/fSolo_harp.mp3', 'air-tunein.radioart.com/fSolo_instruments.mp3'),
+    ('carbonsound.stream.publicradio.org/carbonsound.mp3', 'other.stream.publicradio.org/carbonsound.aac'),
+    ('icecast.vrtcdn.be/stubru-mid.mp3', 'icecast.vrtcdn.be/stubru_dejarennul-high.mp3'),
+    ('direct.fipradio.fr/live/fip-hifi.aac', 'icecast.radiofrance.fr/fipjazz-midfi.mp3'),
+    ('direct.fipradio.fr/live/fipjazz-hifi.aac?region=1', 'icecast.radiofrance.fr/fipjazz-midfi.mp3'),
+    ('direct.fipradio.fr/live/fipjazz-hifi.aac', 'icecast.radiofrance.fr/fipjazz-midfi.mp3?lang=de'),
     ('stream.radioparadise.com/beyond-192', 'stream.radioparadise.com/beyond-fr-192'),
     ('stream.radiofrance.fr/fip/fip.m3u8', 'stream.radiofrance.fr/fip/fipmetal.m3u8'),
     ('stream.radiofrance.fr/fip/fip.m3u8', 'icecast.radiofrance.fr/fip-hifi.aac?id=radiofrance&lang=de'),
@@ -202,3 +214,25 @@ def test_mixed_channel_is_not_retried_as_a_page_match():
     url = 'https://icecast.radiofrance.fr/retrodance-hifi.aac'
     rows = [card('a', url), card('b', url + '?id=radiofrance', 'https://other.org/stream')]
     assert resolve(rows, set()) == (rows, [])
+
+
+def test_fip_jazz_midfi_matches_only_a_consistent_legacy_and_hls_card():
+    mp3 = card('mp3', 'http://icecast.radiofrance.fr/fipjazz-midfi.mp3', name='FIP Jazz',
+               page='https://www.fip.fr/jazz/webradio')
+    jazz = card('jazz', 'https://stream.radiofrance.fr/fipjazz/fipjazz_hifi.m3u8?id=radiofrance',
+                'http://icecast.radiofrance.fr/fipjazz-hifi.aac', 'http://direct.fipradio.fr/live/fipjazz-hifi.aac',
+                name='FIP Jazz', page='https://www.radiofrance.fr/fip/radio-jazz')
+    jazz.update(country='FR', source_ids=['jazz', 'legacy', 'aac', 'hls'])
+    merged, = resolve([mp3, jazz], {'jazz'})[0]
+    assert merged['source_ids'] == jazz['source_ids'] + ['mp3']
+    assert set(merged['urls']) == set(jazz['urls'] + mp3['urls'])
+    for other in ('http://direct.fipradio.fr/live/fiprock-hifi.aac', 'http://radio-metadata.fr:8000/fipjazz'):
+        rows = [mp3, card('mixed', *jazz['urls'][:2], other, name='FIP Jazz')]
+        assert resolve(rows, set()) == (rows, [])
+
+
+def test_dance_wave_retro_renditions_do_not_absorb_main_service_on_same_page():
+    retro = [card(ext, f'https://dancewave.online/retrodance.{ext}') for ext in ('flac.ogg', 'aac')]
+    main = card('main', 'https://dancewave.online/dance.opus', name='Dance Wave!')
+    merged, other = resolve([*retro, main], {'aac'})[0]
+    assert other == main and merged['source_ids'] == ['aac', 'flac.ogg']

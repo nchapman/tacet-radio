@@ -1,0 +1,42 @@
+# Exact copy matches expire on a new draft. Only unsupported genres may be removed.
+# BBC Sounds lists both recurring programmes. One cantata broadcast is not the format.
+["rb-03e68f6d-1ca3-459f-891a-c55d84711646"]
+before = "Overnight classical programming, including Through the Night's recordings of Bach's secular cantatas performed by the Orchestre Philharmonique de Radio France."
+description = "Classical music from the morning’s Essential Classics to Through the Night, with orchestral and vocal performances in the overnight programme."
+remove_genres = ["baroque"]
+
+# Fresh Cuts, the flagship mix and the podcast are separate offerings in the selector.
+["rb-4c33c80a-c7cc-4b99-9c64-47ae3edeb0cf"]
+before = "A 24-hour flagship stream of brand new folk music, alongside a weekly radio show and the Basic Folk podcast featuring artist interviews."
+description = "A hosted mix of contemporary singer-songwriters and classic folk, with Americana, bluegrass, old-time string bands, acoustic blues and Celtic music."
+
+["rb-f56d917b-24a1-483e-8335-702b4f47cd62"]
+before = "A weekly hour spotlighting new folk releases, with fresh tracks from artists like Antje Duvekot, Cleo Reed and Brittany Haas."
+description = "New folk releases throughout the day, separate from Folk Alley’s flagship mix."
+
+["rb-10bf9244-527b-4086-b2cc-87e5b20ae360"]
+before = "A groove-focused mix spanning R'n'B, funk, soul and trip-hop, drawing on classic and contemporary artists alike."
+description = "R&B, funk, soul and trip-hop, from Gil Scott-Heron to De La Soul."
+
+["rb-a373697c-730a-455c-903a-447d7c26aa6a"]
+before = "An eclectic world music mix, spanning Afrobeat, French Afro-pop and Brazilian sounds alongside jazz and global grooves."
+description = "Music from around the world, with Ibrahim Maalouf, Tony Allen, Vaudou Game and Bebel Gilberto in the mix."
+
+["rb-1547b9ef-6b30-4718-a48a-7fc3edae934e"]
+before = "Continuous dub music around the clock, seven days a week."
+description = "Dub music around the clock."
+
+# The Spitzer sublabel is not evidence for the main channel’s genres.
+["rb-0bebe5e6-5630-11e9-a4d7-52543be04c81"]
+before = "An international roster of resident producers and DJs, with a separate Spitzer channel devoted to drone and ambient minimalism."
+description = "Resident DJs and producers from around the world pair new underground electronic releases with older finds."
+remove_genres = ["ambient", "drone"]
+
+# Themed playlists are on Extras. The birthday posts are not necessarily broadcasts.
+["rb-82ee5e84-415f-4064-ac99-06dbb4027a3b"]
+before = "Soundtrack radio drawing on film scores, with thematic playlists on its companion Cinemix Extras station and birthday tributes to composers."
+description = "Film scores and soundtrack music, with requests and dedications from supporting listeners."
+
+["rb-9611ca6a-0601-11e8-ae97-52543be04c81"]
+before = "Eurovision Song Contest hits around the clock, including songs from national selections for the Vienna 2026 contest."
+description = "Eurovision hits and songs from the national selections that lead up to the contest, around the clock."

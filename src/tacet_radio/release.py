@@ -16,10 +16,22 @@ from .release_policy import hold_reason
 
 # Exact rejected images, not station bans. Replacement artwork remains eligible.
 REJECTED_ART = {
+    'artwork/d91a02dd795d694522ce3cc53efea7785a6925a085fefcd198d73a171b81e660.png',  # file icon
+    'artwork/56aeec0282bd889dc8c91432ea3f6b900006637337cba200afe3c7414f7c8097.png',  # page template
+    'artwork/8f9ab310ea5a730d6b950c40cf3e5c641c03d15c914d71f695d26fb00490af94.png',  # Wix
+    'artwork/e1daf35769990bcbd249a96ece13b138ce6d2a7700bcbe8d31fa938e0a0863e2.png',  # corporate fallback
+    'artwork/fad1264572159e084d0ed301556eff38998bc5c0d85628d59176ead1551b59c0.png',  # Google
     'artwork/fceaf7d441eaa7f491e3d8a8aa054e2f2306ec7ccdbf8a96074640e951332fe0.png',  # WordPress
     'artwork/c51257bcf0eb72785092cf2ce442eab66a70e8ccfd0cc5804670ad70f4f6c0f7.png',  # WordPress
     'artwork/38d72a51d7f0fd8c4ecc1898955e9a39432b46846c6a30c1d1e562de683bebff.png',  # clipped logo
     'artwork/cc9087d965c5d1b2acba88d247b1df619ad29f20ae071d52b6ba3c9c03a94357.png',  # merchandise
+}
+
+# These are legitimate logos for other services, not global bans.
+WRONG_ART = {
+    'rb-9f02491d-2bed-4d63-b63e-54032e2cd870': 'artwork/0206b671ed6b7aa6b9ec0c3442ec21c6992ab8b9b7da58e54a78966e0faa7dd2.png',
+    'rb-1f6e36cc-de24-4750-b8c4-58a777b61c45': 'artwork/f1059eeccabab5a6ee25808d1fe510c53cd9bb1d74910c26c0d490eccbd80af9.png',
+    'rb-a8a86e85-c6df-4b69-bd50-6889b2016675': 'artwork/54aaf40d739105cff974d152dfadfafadf7afb5c2f433bc54cda65bbec2a890c.png',
 }
 
 CACHE = Path('.cache/release-checks-v1')
@@ -94,7 +106,8 @@ def build(preview, checks, registry, now, *, automatic=None):
         claims = attribution(station, registry, urls)
         for stream in streams:
             stream['stationuuids'] = stationuuids(stream['url'], claims)
-        if station.get('artwork') in REJECTED_ART:
+        art = station.get('artwork')
+        if art in REJECTED_ART or (art and any(WRONG_ART.get(k) == art for k in station['source_ids'])):
             station = {**station, 'artwork': None, 'artwork_colors': []}
         stations.append({**station, 'id': public_id(key), 'streams': streams, 'urls': urls,
                          'featured': key in preview['featured'], 'radiobrowser': claims})

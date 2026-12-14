@@ -41,6 +41,19 @@ def test_verified_listener_bound_url_cannot_be_distributed_or_claimed(sample):
         release.validate(catalog, collections)
 
 
+def test_wrong_logo_is_scoped_to_source_and_image(sample):
+    key, artwork = next(iter(release.WRONG_ART.items()))
+    station = sample[0]['stations'][0]
+    station.update(artwork=artwork, artwork_colors=['#ffffff'])
+    assert release.build(*sample, NOW)[0]['stations'][0]['artwork'] == artwork
+    station['source_ids'].append(key)
+    sample[2][key] = {'listings': {}}
+    row = release.build(*sample, NOW)[0]['stations'][0]
+    assert row['artwork'] is None and row['artwork_colors'] == []
+    station['artwork'] = 'artwork/replacement.png'
+    assert release.build(*sample, NOW)[0]['stations'][0]['artwork'] == station['artwork']
+
+
 def test_known_placeholder_drops_palette_not_station(sample):
     station = sample[0]['stations'][0]
     station.update(artwork='artwork/fceaf7d441eaa7f491e3d8a8aa054e2f2306ec7ccdbf8a96074640e951332fe0.png',

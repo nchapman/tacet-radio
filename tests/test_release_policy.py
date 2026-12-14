@@ -7,6 +7,7 @@ from tacet_radio.release_policy import hold_reason
     'aw_0_req.userConsentV2', 'aw_0_req.userConsent', 'consent',
     'gdpr_consent', 'us_privacy', 'LiStEnErId', 'listen%65rid',
     'playSessionID', 'listeningSessionID', 'downloadSessionID', 'session', 'session_id',
+    'wsSession', 'wsIPSercert', 'nyprBrowserId', '_ga', 'Signature', 'Key-Pair-Id',
     'token', 'rj-tok', 'aw_0_req_lsid', 'aw_0_1st.skey', 'triton-uid', 'dlid', 'UID', 'usid', 'sbmid',
 ])
 def test_nonempty_identifiers_are_held_without_echoing_the_url(key):
@@ -22,6 +23,11 @@ def test_nonempty_identifiers_are_held_without_echoing_the_url(key):
 ])
 def test_routing_and_empty_fields_are_not_captures(query):
     assert hold_reason({}, f'https://radio.example/live?{query}') is None
+
+
+def test_signed_edge_token_is_not_a_permanent_route():
+    assert hold_reason({}, 'https://stream.example/live?zt=eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjF9.signature')
+    assert not hold_reason({}, 'https://stream.example/live?zt=route')
 
 
 def test_malformed_host_is_held_before_probing():
