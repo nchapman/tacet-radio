@@ -1,0 +1,104 @@
+from datetime import datetime, timezone
+import json
+
+import pytest
+import requests
+
+from tacet_radio import curate, enrich, release
+
+
+BRIEF = {'id': 'archives', 'name': 'Archives', 'description': 'Early recordings.',
+         'pattern': '78 rpm', 'criteria': 'Historical preservation', 'sequence': 'Contrast eras.'}
+STATION = {'id': 'rb-a', 'name': 'Archive', 'description': 'Historic recordings.',
+           'genres': ['folk'], 'content_type': 'music'}
+RUN = {'name': 'Archive', 'indices': [1], 'sources': [{'text': 'A sibling station.'},
+       {'text': 'Rare 78 rpm discs.', 'url': 'https://example.org/archive'}],
+       'facts': [{'quote': 'Rare 78 rpm discs.', 'fact': 'Rare records.'}]}
+FIT = {'score': 4, 'reason': 'Archive of 78s', 'facet': 'shellac', 'index': 1, 'quote': 'Rare 78 rpm discs.'}
+
+
+@pytest.mark.parametrize('update', [{'score': True}, {'index': 0, 'quote': 'A sibling station.'},
+                                     {'quote': 'Invented example.'}, {'index': False}, {'score': 5},
+                                     {'facet': ''}, {'quote': None}])
+def test_collection_admission_requires_an_exact_feed_citation(update):
+    result = curate.assessment({**FIT, **update}, RUN)
+    assert result['invalid'] and result['score'] == 0
+
+
+def test_evaluation_deduplicates_and_spends_only_for_changed_briefs(tmp_path, monkeypatch):
+    monkeypatch.setattr(enrich, 'CACHE', tmp_path)
+    sent = []
+
+    def post(url, **kwargs):
+        payload = kwargs['json']
+        stage = payload['response_format']['json_schema']['name']
+        sent.append(stage)
+        if stage == 'collection_fit':
+            user = json.loads(payload['messages'][1]['content'])
+            assert user['excerpts'] == {'1': 'Rare 78 rpm discs.'}
+            assert 'description' not in user and 'genres' not in user
+            output = FIT
+        else:
+            output = {'decisions': [{'genre': 'folk', 'outcome': 'uncertain', 'reason': 'No specific style.'}],
+                      'content_type': 'music', 'content_reason': 'Records only.'}
+        choice = {'message': {'content': json.dumps(output)}, 'finish_reason': 'stop'}
+        reply = requests.Response()
+        reply.status_code = 200
+        reply._content = json.dumps({'choices': [choice], 'usage': {'cost': .001}}).encode()
+        return reply
+
+    monkeypatch.setattr(requests, 'post', post)
+    cards = [STATION, {**STATION, 'id': 'rb-b'}]
+    runs = {s['id']: RUN for s in cards}
+    with pytest.raises(ValueError, match='Missing completion'):
+        curate.evaluate(cards, runs, [BRIEF], 'token', .001, 1)
+    assert sent == ['genre_check']
+    result = curate.evaluate(cards, runs, [BRIEF], 'token', .1, 2)
+    assert sent == ['genre_check', 'collection_fit']
+    assert result == curate.evaluate(cards, runs, [BRIEF], None, 0, 1)
+    genres, fits = result
+    assert not genres['rb-b']['genres']
+    assert fits['archives']['rb-a']['url'] == 'https://example.org/archive'
+    assert fits['archives']['rb-b']['score'] == 4
+    curate.evaluate(cards, runs, [{**BRIEF, 'criteria': 'Only shellac'}], 'token', .1, 2)
+    assert sent == ['genre_check', 'collection_fit', 'collection_fit']
+
+
+@pytest.mark.parametrize('count, expected', [(7, 6), (6, 0)])
+def test_curated_release_resequences_or_suppresses_after_playback_failures(count, expected):
+    now = datetime.now(timezone.utc)
+    stations, checks, registry, scores = [], {}, {}, {}
+    for i in range(count):
+        key = f'rb-{i}'
+        url = f'https://radio.example/{i}'
+        stations.append({**STATION, 'id': key, 'name': f'Archive {i}', 'urls': [url], 'source_ids': [key]})
+        checks[key] = {'checks': [{'url': url, 'codec': 'mp3', 'format': 'audio',
+                                  'checked_at': now.isoformat(), 'verified': i != 0}]}
+        registry[key] = {'listings': {}}
+        scores[key] = FIT
+    preview = {'stations': stations, 'collections': [{**BRIEF, 'station_ids': list(scores)}],
+               'featured': [], 'complete': True, 'genre_model': 'test'}
+    automatic = {'briefs': [BRIEF], 'fits': {'archives': scores}, 'families': {}}
+    _, result, unavailable = release.build(preview, checks, registry, now, automatic=automatic)
+    assert unavailable == ['rb-0']
+    assert result['collections'] == ([{'id': 'archives', 'name': 'Archives', 'description': 'Early recordings.',
+                                        'station_ids': [f'tacet-{i}' for i in range(1, count)]}] if expected else [])
+
+
+def test_invalid_pattern_names_its_brief(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / 'editorial/collections.toml'
+    path.parent.mkdir()
+    bad = {**BRIEF, 'pattern': '('}
+    path.write_text('[[briefs]]\n' + ''.join(f'{k} = "{v}"\n' for k, v in bad.items()))
+    with pytest.raises(ValueError, match='archives'):
+        curate.briefs()
+
+
+def test_brief_ids_cannot_be_duplicated(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / 'editorial/collections.toml'
+    path.parent.mkdir()
+    path.write_text(('[[briefs]]\n' + ''.join(f'{k} = "{v}"\n' for k, v in BRIEF.items())) * 2)
+    with pytest.raises(ValueError, match='repeated'):
+        curate.briefs()

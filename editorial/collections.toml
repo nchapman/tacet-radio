@@ -1,0 +1,80 @@
+# Ordered concepts, never station lists. Patterns retrieve leads; excerpts decide fit.
+[[briefs]]
+id = 'from-the-archives'
+name = 'From the Archives'
+description = 'Hear the recordings that collectors have rescued from cylinders, shellac and forgotten record shelves.'
+criteria = 'The program draws substantially on preserved historic recordings, a documented archival collection or a specialist practice of digitizing old records. Not just a decade format, a catch-up archive, or one archival show.'
+sequence = 'Contrast recording formats and traditions, from early popular song to rare regional recordings.'
+pattern = '78\s*(?:rpm|tours|s\b)|shellac|cylinders|gramophone|archiv|digitiz|historic recordings|historical recordings|schellack|gramófono|acervo|γραμμόφων'
+
+[[briefs]]
+id = 'follow-the-accordion'
+name = 'Follow the Accordion'
+description = 'Follow the bellows from northeastern Brazilian dance floors to the villages of the Alps.'
+criteria = 'The accordion or a close accordion relative like the garmon is a defining instrument. Look for recurring accordion performers, a dedicated instrument stream or explicit evidence of the instrument in the core tradition. Do not infer instrumentation from a genre name alone. Exclude imitations or passing mentions.'
+sequence = 'Move between contrasting dance traditions and playing styles.'
+pattern = 'accordion|accordéon|acorde[oó]n|sanfona|garmon\b|гармон|аккордеон|harmonika|fisa(?:rm[oó]nica)?\b|organetto|gaita ponto|bandone[oó]n|concertina|forró|vallenato|conjunto|zydeco|oberkrain'
+
+[[briefs]]
+id = 'freeform'
+name = 'Freeform'
+description = 'Hear what happens when the people behind the microphone choose the records and make their own connections.'
+criteria = 'A recurring freeform practice across presenters or a feed built around a selector with demonstrated creative freedom. Explicit free-form or free-format DJ programming counts. An eclectic automated playlist or one guest slot does not.'
+sequence = 'Vary campus, independent, local and artist-run approaches.'
+pattern = 'free[ -]?form|total (?:artistic|creative) freedom|own (?:music|sets|show|selection|playlist)|dj[- ]led|host[- ]driven|eclectic|libre antenne|artists?[- ]run|volunteer (?:hosts|djs)|open format'
+
+[[briefs]]
+id = 'chip-music'
+name = 'Chip Music'
+description = 'Computer chips become instruments in tracker compositions, demoscene experiments and game music remixes.'
+criteria = 'Recurring music made with vintage computer or console sound chips, tracker modules, game hardware, chiptune or demoscene remixes. A general game soundtrack stream, retro aesthetic or synthwave alone does not qualify.'
+sequence = 'Alternate machines and scenes, originals and remixes.'
+pattern = 'chip[ -]?tune|demoscene|commodore|8[ -]?bit|16[ -]?bit|tracker (?:music|module)|amiga|\bsid\b|game boy|game music|msx\b|amstrad|c64\b'
+
+[[briefs]]
+id = 'salsa-across-cities'
+name = 'Salsa Across Cities'
+description = 'Salsa collectors, DJs and orchestras take you from the hardest brass breaks to the romantic side of the dance floor.'
+criteria = 'Salsa is the main sound or a substantial recurring focus. Include dura, brava, romántica, salsa orchestras and collector traditions. Not simply occasional salsa in a broad Latin format or a single weekly show.'
+sequence = 'Contrast collectors and contemporary DJs, hard-driving and romantic styles.'
+pattern = '\bsalsa|salsero|salsera|guaguanc[oó]|charanga|son montuno|fania|pachanga'
+
+[[briefs]]
+id = 'sounds-of-brazil'
+name = 'Sounds of Brazil'
+description = 'From samba and choro to forró and viola caipira, explore the many sounds of Brazilian music.'
+criteria = 'The core repertoire is a Brazilian tradition or a substantial survey of Brazilian music. Include diaspora programming. Not merely based in Brazil, in Portuguese or occasionally playing Brazilian tracks.'
+sequence = 'Contrast regional traditions, instruments and eras.'
+pattern = 'brasil|brazil|samba|sertanej|forr[oó]|bossa nova|\bmpb\b|caipira|\bchoro\b|frevo|maracatu|pagode|tropicália|chorinho'
+
+[[briefs]]
+id = 'jungle-and-breaks'
+name = 'Jungle & Breaks'
+description = 'Chopped-up drums and deep bass connect pirate radio tapes, jungle sets and today’s drum and bass selectors.'
+criteria = 'Jungle, breakbeat hardcore, drum and bass or a distinctive breakbeat scene drives the stream. A single rave show, occasional breakbeats or generic dance programming is insufficient.'
+sequence = 'Mix archival and live sets, liquid sounds and fast cut-up breaks.'
+pattern = '\bjungle\b|drumfunk|breakbeat|drum\s*(?:and|&|[’\x27]?n[’\x27]?)\s*bass|\bdnb\b|\bd&b\b|liquid funk|oldskool rave'
+
+[[briefs]]
+id = 'sound-as-music'
+name = 'Sound as Music'
+description = 'Field recordings, modular instruments and radio art turn ordinary noises into unexpected listening.'
+criteria = 'Sound itself is the recurring subject: field recording as listening practice, experimental electronics, modular synthesis, electroacoustic composition, collage or radio art. Include documentary field sound. Generic ambient or a nature-sounds backdrop alone is insufficient.'
+sequence = 'Travel between built instruments, recorded environments and manipulated sounds.'
+pattern = 'field recording|sound art|radio art|radiofonic|radiophonic|modular synth|electroacoustic|found sound|musique concrète|acousmatic|sound collage|soundscap|experimental instruments|klangkunst|phonograph|eurorack'
+
+[[briefs]]
+id = 'slow-mornings'
+name = 'Slow Mornings'
+description = 'Ease into the day with unhurried jazz, soft keys and gentle electronic textures.'
+criteria = 'Reliable softness or a contemplative pace characterizes the regular stream. Require actual gentle musical programming, not just an instrument name, morning slot or sleep sound effects. Exclude dramatic, ominous or high-energy shifts.'
+sequence = 'Alternate acoustic, jazz and electronic textures while maintaining a calm mood.'
+pattern = 'solo piano|gentle|unhurried|calming|quiet piano|solo harp|relaxing|relaxation|contemplative|soft (?:ambient|jazz|piano)|calm (?:music|classical)|mellow|laid.back|jazz ballads|tranquil|sanft|entspann|détente'
+
+[[briefs]]
+id = 'early-music'
+name = 'Early Music'
+description = 'Explore centuries of music through medieval song, Renaissance ensembles and Baroque organs and orchestras.'
+criteria = 'Medieval, Renaissance or Baroque repertoire defines this channel or constitutes a substantial specialist focus. Exclude general classical stations carrying one show, baroque pop and modern medieval-themed music.'
+sequence = 'Contrast eras, sacred and secular repertoire, solo instruments and ensembles.'
+pattern = 'baro(?:que|ck|cco|co)|early music|renaissance|medieval|oude muziek|alte musik|antigua|musique ancienne|antica|harpsichord|gregorian|plainchant|lute music'

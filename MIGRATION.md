@@ -849,25 +849,56 @@ identity groups in report order, including same-site reordered FM frequency
 titles. These weaker matches are never merged automatically. Original batches
 and previews stay untouched.
 
+### Automate genre checks and collections
+
+```sh
+# First run: allow new OpenRouter evaluations with an explicit stop threshold.
+uv run --env-file .env python -m tacet_radio.curate --live --budget 2 --router-workers 32
+# Subsequent replay: require complete caches and perform no network requests.
+uv run python -m tacet_radio.curate
+```
+
+This command replays refinement offline, then consolidates corroborated extra
+feed aliases and rechecks each remaining card’s existing genres and music/mixed
+classification against its original evidence. Only supported labels survive,
+in their original order. Invalid assessments leave an empty genre list and the
+original content type. They remain visible in the audit. No draft text changes.
+
+Use [ordered briefs](editorial/collections.toml), not station lists, for the
+[collection engine](COLLECTIONS.md). Keep `[collections]` in `editorial/catalog.toml`
+empty for this edition. Patterns nominate candidates; neither a genre nor a
+pattern grants membership. Re-evaluation is keyed by the exact model request,
+so changing one brief does not repurchase other briefs or genre checks. New
+spending stops between worker groups. Retain `collection-usage.jsonl` and the
+original completion reservations. No new search, image or station fetch occurs.
+
+`data/pipeline/catalog-curated.json` contains the complete preview. Inspect
+`collection-audit.json` for tag decisions, alias mapping, nominations, fit
+judgments, duplicate exclusions, overflow and suppressed concepts. Audition
+`collections.m3u8` in collection order. These are local artifacts; first-pass
+and refined previews remain unchanged.
+
 ## Stage a local release candidate
 
 ```sh
 # A partial build is for integration testing only. Use a new output directory.
 uv run python -m tacet_radio.release --partial --live --output data/preview-v4
 # Full coverage required; replay refinements offline, refresh playback only.
-uv run python -m tacet_radio.release --refined --live --output data/release-candidate
+uv run python -m tacet_radio.release --curated --live --output data/release-candidate
 # Omit --live to reuse final playback checks from the last 24 hours.
 ```
 
 Both commands reassemble numbered batches and editorial decisions locally;
-optional positional batch paths work as for `assemble` except with `--refined`,
-which always replays the complete default batch set. `--live` rechecks all
+optional positional batch paths work as for `assemble` except with `--refined`
+(repairs and consolidation) and `--curated` (also tag checks and automated
+collections), which always replay the complete default batch set. `--live` rechecks all
 preview streams using bounded fetches and local ffprobe, without paid calls.
 Final results live in `.cache/release-checks-v1`, separate from intake. Missing,
 expired, future or mismatched checks block staging. Failed streams are omitted;
 working alternatives are ranked using fresh audio measurements. A station with
-no playable stream is reported and omitted unless featured or collected, in
-which case staging fails with the reference that needs repair. A successful
+no playable stream is reported and omitted. A broken featured or explicitly
+listed pick blocks staging. Automated collections instead reselect from playable
+stations using cached judgments and omit any collection below six. A successful
 sample is not a guarantee of continuous or global playback.
 
 The command stages a **new directory** and a sibling `<output>.v1.zip` with
@@ -914,7 +945,7 @@ comes from the latest playback check. The command never uploads, replaces
 - [x] Require a recently verified playable stream for local release staging.
 - [ ] Reassess the 42 Tacet editorial picks and explicit network mappings. Never
       infer featured from source, network or collection membership.
-- [ ] Follow the [collections brief](COLLECTIONS.md) after catalog selection:
+- [x] Follow the [collections brief](COLLECTIONS.md) after catalog selection:
       choose concepts from the finished catalog, then automate membership,
       ordering and refresh instead of carrying forward the nine legacy lists.
 - [ ] Validate the new schema and release both artifacts together. Retire the

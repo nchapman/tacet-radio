@@ -73,7 +73,7 @@ def public_id(key):
     return 'tacet-' + key[3:] if key.startswith('rb-') else key
 
 
-def build(preview, checks, registry, now):
+def build(preview, checks, registry, now, *, automatic=None):
     stations, unavailable = [], []
     for station in preview['stations']:
         key = station['id']
@@ -100,8 +100,15 @@ def build(preview, checks, registry, now):
     catalog = {'schema_version': 4, 'generated_at': latest.isoformat(), 'preview': not preview['complete'],
                'genre_model': preview['genre_model'], 'station_count': len(stations),
                'featured': picks(preview['featured'], 'featured'), 'stations': stations}
+    lineup = preview['collections']
+    if automatic is not None:
+        from .collections_engine import sequence
+        # Recompute over playable cards only. A thin collection disappears rather
+        # than filling a vacancy with a marginal choice or a broken stream.
+        survivors = [s for s in preview['stations'] if s['id'] in available]
+        lineup, _ = sequence(survivors, automatic['briefs'], automatic['fits'], automatic['families'])
     collections = {'schema_version': 1, 'collections': [
-        {**item, 'station_ids': picks(item['station_ids'], item['id'])} for item in preview['collections']]}
+        {**item, 'station_ids': picks(item['station_ids'], item['id'])} for item in lineup]}
     validate(catalog, collections)
     return catalog, collections, unavailable
 
@@ -198,24 +205,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true', help='refresh all final stream checks, no model calls')
     parser.add_argument('--partial', action='store_true', help='allow an incomplete preview only')
-    parser.add_argument('--refined', action='store_true', help='offline replay of complete repaired and consolidated cards')
+    edition = parser.add_mutually_exclusive_group()
+    edition.add_argument('--refined', action='store_true', help='offline replay of complete repaired and consolidated cards')
+    edition.add_argument('--curated', action='store_true', help='also replay genre checks and automated collections')
     parser.add_argument('--output', required=True, type=Path, help='new local directory; also writes <output>.v1.zip')
     parser.add_argument('batches', nargs='*', type=Path)
     args = parser.parse_args()
     if any(p.exists() or p.is_symlink() for p in (args.output, archive_path(args.output))):
         parser.error('Output directory and archive must not exist')
-    if args.refined:
+    automatic = None
+    if args.refined or args.curated:
         if args.partial or args.batches:
-            parser.error('--refined requires the full default batch set')
-        from . import checkpoints, refine
-        # Release --live is playback only. Never authorize paid repairs here.
+            parser.error('Refined and curated editions require the full default batch set')
+        from . import checkpoints, curate, refine
+        # Release --live is playback only. Never authorize paid editorial work here.
         with checkpoints.exclusive():
-            preview, _, _ = refine.build()
+            if args.curated:
+                preview, automatic = curate.build()
+            else:
+                preview, _, _ = refine.build()
     else:
         preview, _, _ = assemble.load(args.batches, args.partial)
     options = {s['id']: dict.fromkeys(s['urls'], s['id']) for s in preview['stations']}
     checks = verify.verify(options, fetch=harvest.fetch if args.live else None, refresh=args.live, cache=CACHE)
-    catalog, collections, unavailable = build(preview, checks, harvest.candidates(), datetime.now(timezone.utc))
+    catalog, collections, unavailable = build(preview, checks, harvest.candidates(), datetime.now(timezone.utc),
+                                              automatic=automatic)
     archive = stage(args.output, catalog, collections)
     print(args.output, archive, catalog['station_count'], 'stations;', sum(len(s['streams']) for s in catalog['stations']),
           'streams;', len(collections['collections']), 'collections; unavailable:', unavailable)

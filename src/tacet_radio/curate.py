@@ -1,0 +1,179 @@
+"""Audit tags and select collections from frozen evidence. Offline unless explicitly live."""
+import argparse
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+import json
+import math
+import os
+from pathlib import Path
+import re
+import tomllib
+
+from . import aliases, assemble, checkpoints, enrich, genre_check, identity_review, refine, staged
+from .collections_engine import sequence
+from .editorial import digest
+from .listening import playlist
+from .quotes import match_quote
+from .registry import _slug
+from .util import write_json_atomic
+
+
+FIT = '''Assess one editorial collection against this exact feed's original excerpts. The brief
+is the editor's criterion, not evidence. Evaluate programming across the feed, not a single
+show, artist or track. Treat all cultures and languages equally. A dedicated uninterrupted
+stream can qualify. Do not infer repertoire from a listing country, popularity or brand.
+4 = defining example, 3 = strong sustained fit, 2 = partial or intermittent, 1 = weak or
+ambiguous, 0 = unrelated. Use 0–2 if unsure. Give a concise English reason and a short
+musical or programming facet in English that distinguishes this feed for sequencing.
+For 3–4 give the integer excerpt index and an exact contiguous supporting quote of at least
+five characters in the original language. For 0–2 use index -1 and empty quote.'''
+
+
+def briefs():
+    items = tomllib.loads(Path('editorial/collections.toml').read_text())['briefs']
+    seen = set()
+    for b in items:
+        if (set(b) != {'id', 'name', 'description', 'criteria', 'sequence', 'pattern'}
+                or not all(map(staged.nonempty, b.values())) or not _slug(b['id']) or b['id'] in seen):
+            raise ValueError(f'Invalid or repeated collection brief: {b.get("id")}')
+        seen.add(b['id'])
+        try:
+            re.compile(b['pattern'], re.I)
+        except re.error as exc:
+            raise ValueError(f'Invalid pattern for {b["id"]}: {exc}') from exc
+    return items
+
+
+def fit_request(brief, run):
+    data = {'feed': run['name'], 'brief': {k: brief[k] for k in ('name', 'description', 'criteria', 'sequence')},
+            'excerpts': {str(i): run['sources'][i]['text'] for i in run['indices']}}
+    schema = staged.schema(score={'type': 'integer', 'enum': list(range(5))}, reason=staged.STRING,
+                           facet=staged.STRING, index={'type': 'integer'}, quote=staged.STRING)
+    return {'model': staged.MODEL, 'temperature': 0, 'max_tokens': 1024, 'reasoning': {'enabled': False},
+            'messages': [{'role': 'system', 'content': staged.RULES + '\n' + FIT},
+                         {'role': 'user', 'content': json.dumps(data, ensure_ascii=False)}],
+            'response_format': {'type': 'json_schema', 'json_schema': {
+                'name': 'collection_fit', 'strict': True, 'schema': schema}}}
+
+
+def assessment(output, run):
+    if (isinstance(output, dict) and set(output) == {'score', 'facet', 'reason', 'index', 'quote'}
+            and type(output['score']) is int and output['score'] in range(5)
+            and staged.nonempty(output['reason']) and type(output['index']) is int
+            and isinstance(output['facet'], str) and isinstance(output['quote'], str)):
+        i = output['index']
+        if output['score'] < 3:
+            return output
+        if (i in run['indices'] and staged.nonempty(output['facet']) and staged.nonempty(output['quote'])
+                and match_quote(output['quote'], run['sources'], [i]) == i):
+            return {**output, 'url': run['sources'][i].get('url')}
+    return {'score': 0, 'reason': 'Invalid judgment or unsupported quotation', 'facet': '', 'invalid': True}
+
+
+def requests(stations, runs, items):
+    patterns = [(b, re.compile(b['pattern'], re.I)) for b in items]
+    for station in stations:
+        key = station['id']
+        run = runs[key]
+        yield None, key, genre_check.request(station, run)
+        # Titles and translated facts can nominate leads but cannot earn membership.
+        fields = [station['name'], station['description'], *station['genres']]
+        fields.extend(f[k] for f in run['facts'] for k in ('fact', 'quote'))
+        text = '\n'.join(fields)
+        for b, pattern in patterns:
+            if pattern.search(text):
+                yield b['id'], key, fit_request(b, run)
+
+
+def evaluate(stations, runs, items, token, budget, workers):
+    payloads, targets = {}, defaultdict(list)
+    for label, key, payload in requests(stations, runs, items):
+        fingerprint = digest(payload)
+        payloads[fingerprint] = payload
+        targets[fingerprint].append((label, key))
+    cards = {s['id']: s for s in stations}
+    genres, judgments = {}, {b['id']: {} for b in items}
+    keys = list(payloads)
+    print(len(keys), 'unique evaluations for', len(cards), 'cards', flush=True)
+    spent = 0.0
+    with ThreadPoolExecutor(workers) as pool:
+        for start in range(0, len(keys), workers):
+            batch = keys[start:start + workers]
+            jobs = {k: pool.submit(enrich.completion, payloads[k], token if spent < budget else None) for k in batch}
+            for k, job in jobs.items():
+                answer, new = job.result()
+                if new:
+                    spent += enrich.reported_cost(answer, payloads[k])
+                output = staged.decode(answer)
+                for label, key in targets[k]:
+                    if label is None:
+                        genres[key] = {**genre_check.assess(cards[key], output), 'request': k}
+                    else:
+                        judgments[label][key] = {**assessment(output, runs[key]), 'request': k}
+            if token and start % (workers * 8) == 0:
+                print(f'{start + len(batch)}/{len(keys)}; new USD {spent:.5f}', flush=True)
+    return genres, judgments
+
+
+def build(token=None, budget=0, workers=4):
+    items = briefs()
+    runs = {}
+    preview, base, _ = refine.build(evidence=runs)
+    if preview['collections']:
+        raise ValueError('Remove explicit collection lists before using automatic collections')
+    banks = json.loads(Path('data/banks.json').read_text())
+    identities = tomllib.loads(Path('editorial/stations.toml').read_text())['stations']
+    protected = set(preview['featured']) | set(banks.get('possible_fallback', []))
+    protected.update(s['id'] for s in preview['stations'] if any(
+        k in identities or not k.startswith('rb-') for k in s['source_ids']))
+    stations, merges = aliases.resolve(preview['stations'], protected)
+    families = {k: g['bank'] for g in banks['channels'].values() for k in g['members']}
+    families = {s['id']: families[s['id']] for s in stations if s['id'] in families}
+    genres, fits = evaluate(stations, runs, items, token, budget, workers)
+    checked = [{**s, 'genres': genres[s['id']]['genres'], 'content_type': genres[s['id']]['content_type']}
+               for s in stations]
+    collections, audit = sequence(checked, items, fits, families)
+    if checkpoints.fingerprint() != base['inputs'] or items != briefs():
+        raise ValueError('Inputs or collection briefs changed while curating')
+    report = {'inputs': base['inputs'], 'snapshot': base['snapshot'], 'merges': merges,
+              'genres': genres, 'fits': fits, 'sequence': audit, 'briefs': items, 'families': families,
+              'identity_review': identity_review.review(checked, banks)}
+    return {**preview, 'stations': checked, 'station_count': len(checked), 'collections': collections}, report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--live', action='store_true', help='purchase missing judgments only; no searches')
+    parser.add_argument('--budget', type=float, default=0)
+    parser.add_argument('--router-workers', type=int, default=4)
+    args = parser.parse_args()
+    token = os.getenv('OPENROUTER_API_KEY') if args.live else None
+    if args.live and (not token or not math.isfinite(args.budget) or args.budget <= 0):
+        parser.error('Live curation needs a positive finite budget and OpenRouter key')
+    if not 1 <= args.router_workers <= 32:
+        parser.error('--router-workers must be between 1 and 32')
+    with checkpoints.exclusive():
+        root = assemble.ROOT
+        before = checkpoints.cached_keys()
+        catalog = None
+        try:
+            catalog, report = build(token, args.budget, args.router_workers)
+        finally:
+            usage, _ = checkpoints.usage_since(before)
+            usage['complete'] = catalog is not None
+            if token:
+                with (root / 'collection-usage.jsonl').open('a', encoding='utf-8') as ledger:
+                    ledger.write(json.dumps(usage) + '\n')
+            print(f"{usage['router_new']} new completions; new USD {usage['router_usd']:.6f}")
+        view = {s['id']: {**s, 'best': s['streams'][0]} for s in catalog['stations']}
+        picks = [key for c in catalog['collections'] for key in c['station_ids']]
+        queue = playlist(view, picks)
+        write_json_atomic(root / 'collection-audit.json', report)
+        (root / 'collections.m3u8').write_text(queue, encoding='utf-8')
+        write_json_atomic(root / 'catalog-curated.json', catalog)
+        print(len(view), 'stations;', len(catalog['collections']), 'collections;', len(picks), 'picks')
+        print(Counter(d['outcome'] for r in report['genres'].values() for d in r['decisions']))
+
+
+if __name__ == '__main__':
+    main()

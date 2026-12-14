@@ -74,4 +74,20 @@ As **starting guardrails**, aim for 8–16 stations, withhold a collection below
 
 Listen once the collections are assembled. Try the first few stations in each, jump between collections and compare a few near misses. Can you hear why these stations belong together? Does the third choice reveal something the first didn’t? If several picks feel wrong for the same reason, revise the brief or the selection rule and regenerate. Listening tests the editorial decisions; it isn’t a manual approval queue for every refresh.
 
-**Implementation status:** This is the proposed direction. The [current release process](MIGRATION.md#stage-a-local-release-candidate) reads explicit ordered station IDs from `editorial/catalog.toml`. The next step after catalog analysis and concept selection is to replace hand-maintained membership with generated, validated lists. Keep the existing ordered `collections.json` output and keep the selection evidence internal. Featured picks and network identities remain separate editorial decisions.
+## The first automated edition
+
+The approved concepts live in [editorial/collections.toml](editorial/collections.toml), in presentation order. The refined catalog suggested three particularly useful changes to the first pass:
+
+- **Follow the Accordion** connects forró, típico, vallenato and other dance traditions through an instrument rather than a border. Require evidence of what the accordion does in the music; a familiar genre name can suggest a lead but cannot establish the instrumentation.
+- **Salsa Across Cities** replaces the broad Caribbean idea. Listen for distinct approaches to salsa, from collectors of guaguancó to contemporary romantic and hard-driving styles. Don’t require city names or a particular broadcast location.
+- **Jungle & Breaks** follows a rhythm across generations of pirate sets, archival recordings and live selectors. A generic club format or one jungle track isn’t enough.
+
+The other seven concepts are From the Archives, Freeform, Chip Music, Sounds of Brazil, Sound as Music, Slow Mornings and Early Music. A concept can sit out an edition if the evidence is thin. No station is named in a membership rule.
+
+### What the pipeline enforces
+
+The pattern in each brief retrieves leads from titles, descriptions, tags, facts and original quotations. A separate judgment sees the brief and feed-specific source excerpts, not the draft description or genre guesses. It scores fit from 0 (unrelated) to 4 (defining). Scores of 3 or 4 also need a matching original quote from the identified feed. A matching quote verifies the text, not the editorial interpretation. The internal audit keeps the reason, excerpt index, quote and source URL for listening and inspection.
+
+The sequencer opens with a strongest fit, then varies programming families, musical distinctions and genres. It limits known bank or network siblings to two, spaces shared sites and avoids obvious alias pairs. Prior appearances break ties. IDs settle remaining ties deterministically. This edition caps each collection at 16 and suppresses it below 6. Playback failures trigger reselection from the surviving eligible pool, not weaker scores.
+
+[Run the curated edition](MIGRATION.md#automate-genre-checks-and-collections) to produce the preview, audit and listening playlist. The release exports only ordered collection IDs, names, descriptions and station references. Featured picks and network identities remain separate editorial decisions.

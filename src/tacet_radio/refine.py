@@ -60,7 +60,7 @@ def finish(stations, rows, decisions, identities, banks):
     return catalog, {'merges': merges, 'rectangular_logos': recovered}
 
 
-def build(token=None, budget=0, workers=4):
+def build(token=None, budget=0, workers=4, *, evidence=None):
     frozen = checkpoints.fingerprint()
     paths = assemble.batch_paths()
     # Do not let changing featured picks or holds change which repairs cost money.
@@ -96,6 +96,10 @@ def build(token=None, budget=0, workers=4):
                   repairs=outcomes, skipped=[i['id'] for i in plan['items'] if i['action'] != 'review_identity'],
                   incomplete=plan['incomplete'], genre_review=flags,
                   identity_review=identity_review.review(catalog['stations'], banks))
+    if evidence is not None:
+        for station in catalog['stations']:
+            key = station['id']
+            evidence[key] = rows[key]['description_run']
     return catalog, report, view
 
 
