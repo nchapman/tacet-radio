@@ -133,8 +133,9 @@ def validate_station(station, row, view, root):
         raise ValueError(f'Inconsistent preview: {key}')
 
 
-def assemble(batches, view, decisions, identities, banks, *, partial=False, root=ROOT):
-    order = listening_order(view)
+def assemble(batches, view, decisions, identities, banks, *, partial=False, root=ROOT, order=None):
+    if order is None:
+        order = listening_order(view)
     snapshot = digest(view)
     stations, status = [], Counter()
     cases, unresolved, routine, flags = [], [], [], []
@@ -207,7 +208,8 @@ def batch_paths():
 def load(batches, partial, *, decisions=None):
     paths = batches or batch_paths()
     frozen = checkpoints.fingerprint()
-    view = json.loads(Path('data/listening.json').read_text())
+    view, order, review = checkpoints.production_view()
+    snapshot, prefix = digest(view), checkpoints.legacy_prefix()
     if decisions is None:
         decisions = tomllib.loads(Path('editorial/catalog.toml').read_text())
     identities = tomllib.loads(Path('editorial/stations.toml').read_text())['stations']
@@ -217,11 +219,12 @@ def load(batches, partial, *, decisions=None):
     def matching_batches():
         for path in paths:
             batch = json.loads(path.read_text())
-            if batch.get('inputs') != frozen:
+            if not checkpoints.matches(batch, frozen, snapshot, prefix):
                 raise ValueError(f'Stale input snapshot: {path}; replay pipeline against frozen inputs')
-            yield batch
+            yield {**batch, 'snapshot': snapshot}
 
-    catalog, audit = assemble(matching_batches(), view, decisions, identities, banks, partial=partial)
+    catalog, audit = assemble(matching_batches(), view, decisions, identities, banks, partial=partial, order=order)
+    audit['review_queue'] = review
     return catalog, audit, view
 
 

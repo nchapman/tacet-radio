@@ -12,11 +12,12 @@ from . import enrich, search
 from .editorial import digest
 
 ROOT = Path('data/pipeline')
-INPUTS = ('listening.json', 'shortlist.json', 'homepages.json', 'registry.sqlite', 'banks.json')
+BASE = ('listening.json', 'shortlist.json', 'homepages.json', 'registry.sqlite', 'banks.json')
+INPUTS = (*BASE, 'listening-review.json', 'verified.json')
 
 
-def fingerprint():
-    files = [Path('data') / name for name in INPUTS]
+def fingerprint(names=INPUTS):
+    files = [Path('data') / name for name in names]
     files.append(Path(__file__).with_name('radio-genres.json'))
     hashes = {}
     for path in files:
@@ -37,7 +38,46 @@ def exclusive():
         yield
 
 
-def resume_offset(order, inputs, version):
+def production_view():
+    from . import harvest, listening, renditions, review_queue
+
+    def load(name):
+        return json.loads(Path('data', name + '.json').read_text())
+
+    ready, flagged = load('listening'), load('listening-review')
+    shortlist = load('shortlist')
+    if {m for c in (ready | flagged).values() for m in c['members']} != shortlist.keys():
+        raise ValueError('Stale input snapshot: incomplete listening partitions; rebuild from shortlist')
+    extra, audit = {}, {}
+    if flagged:
+        groups = harvest.candidates()
+        original, _ = listening.build(groups, shortlist, load('verified'))
+        if original != ready | flagged:
+            raise ValueError('Stale listening partitions; rebuild from verified streams')
+        extra, audit = review_queue.resolve(ready, flagged, groups)
+        renditions.combine(extra, audit, groups)
+    if any(c['review'] for c in ready.values()):
+        raise ValueError('Unresolved card in ready partition')
+    order = listening.listening_order(ready) + listening.listening_order(extra)
+    return ready | extra, order, audit
+
+
+def matches(batch, frozen, snapshot, prefix):
+    if batch.get('inputs') == frozen and batch.get('snapshot') == snapshot:
+        return True
+    # Only the unchanged first partition may reuse pre-resolution checkpoints.
+    count, old_inputs, old_snapshot = prefix
+    return (batch.get('inputs') == old_inputs and batch.get('snapshot') == old_snapshot
+            and batch['offset'] + len(batch['rows']) <= count)
+
+
+def legacy_prefix():
+    ready = json.loads(Path('data/listening.json').read_text())
+    return len(ready), fingerprint(BASE), digest(ready)
+
+
+def resume_offset(order, inputs, version, snapshot):
+    prefix = legacy_prefix()
     offset = 0
     paths = [p for p in ROOT.glob('*.json') if re.fullmatch(r'\d+-\d+', p.stem)]
     for path in sorted(paths, key=lambda p: int(p.stem.split('-')[0])):
@@ -45,7 +85,7 @@ def resume_offset(order, inputs, version):
             batch = json.loads(path.read_text())
             rows = batch['rows']
             end = offset + len(rows)
-            current = (batch['inputs'] == inputs and batch['catalog']['genre_model'] == version
+            current = (matches(batch, inputs, snapshot, prefix) and batch['catalog']['genre_model'] == version
                        and batch['offset'] == offset)
         except (ValueError, KeyError, TypeError) as exc:
             raise ValueError(f'Invalid checkpoint: {path}') from exc

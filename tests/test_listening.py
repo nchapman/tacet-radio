@@ -1,6 +1,12 @@
+import json
+import sqlite3
+from pathlib import Path
+
 import pytest
 
-from tacet_radio import listening
+from tacet_radio import assemble, checkpoints, listening, renditions
+from tacet_radio.editorial import digest
+from tacet_radio.staged import GENRE_VERSION
 
 
 def inputs(*stations):
@@ -20,6 +26,60 @@ def inputs(*stations):
                           'probabilities': {'include': station.get('score', 0.8)}, 'best': best,
                           'identity_review': station.get('review', False)}
     return groups, shortlist, verified
+
+
+def test_provider_renditions_keep_channel_and_edition_parameters_distinct():
+    jazz = 'https://stream.radiofrance.fr/fipjazz/fipjazz_hifi.m3u8'
+    assert renditions.mount(jazz) == ('radiofrance', 'fipjazz')
+    assert renditions.mount(jazz + '?id=radiofrance') == renditions.mount(jazz)
+    assert renditions.mount(jazz + '?region=south') is None
+    assert renditions.mount(jazz.replace('fipjazz', 'fiprock', 1)) is None
+    assert renditions.mount(jazz.replace('stream.radiofrance.fr', 'stream.example')) is None
+
+
+def test_assembly_requires_resolved_suffix_without_invalidating_legacy_prefix(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    checkpoints.ROOT.mkdir(parents=True)
+    Path('editorial').mkdir()
+    Path('editorial/stations.toml').write_text('[stations]')
+    groups, shortlist, verified = inputs(
+        {'name': 'Quiet', 'score': 0.3},
+        {'name': 'FIP Jazz', 'page': 'https://fip.fr/jazz', 'url': 'https://icecast.radiofrance.fr/fipjazz-hifi.aac'},
+        {'name': 'FIP Jazz', 'page': 'https://radiofrance.fr/fip/radio-jazz', 'domain': 'radiofrance.fr',
+         'url': 'https://stream.radiofrance.fr/fipjazz/fipjazz_hifi.m3u8'},
+        {'name': 'FIP Jazz', 'page': 'https://radiofrance.fr/fip/other',
+         'url': 'https://stream.radiofrance.fr/fiprock/fiprock.m3u8'})
+    with sqlite3.connect('data/registry.sqlite') as db:
+        db.execute('CREATE TABLE candidates (id TEXT, present INTEGER, eligible INTEGER, payload TEXT)')
+        for key, group in groups.items():
+            group['urls'] = []
+            verified[key]['best']['format'] = 'audio'
+            group['listings'][key].update(url=verified[key]['best']['url'], url_resolved='')
+            db.execute('INSERT INTO candidates VALUES (?,1,1,?)', (key, json.dumps(group)))
+    cards, _ = listening.build(groups, shortlist, verified)
+    ready = {'rb-0': cards.pop('rb-0')}
+    for name, value in [('listening', ready), ('listening-review', cards), ('verified', verified),
+                        ('shortlist', shortlist), ('homepages', {}), ('banks', {'channels': {}})]:
+        Path('data', name + '.json').write_text(json.dumps(value))
+    view, order, audit = checkpoints.production_view()
+    assert order[0] == 'rb-0' and set(order[1:]) == {'rb-2', 'rb-3'}
+    assert audit['rb-1']['target'] == 'rb-2' and len(view['rb-2']['alternates']) == 1
+    assert audit['rb-3']['target'] == 'rb-3'
+    def batch(offset, keys, frozen, snapshot):
+        return {'rows': {k: {'status': 'unknown'} for k in keys}, 'inputs': frozen, 'snapshot': snapshot,
+                'offset': offset, 'catalog': {'genre_model': GENRE_VERSION, 'station_count': 0, 'stations': []}}
+    prefix = batch(0, order[:1], checkpoints.fingerprint(checkpoints.BASE), digest(ready))
+    (checkpoints.ROOT / '0-1.json').write_text(json.dumps(prefix))
+    with pytest.raises(ValueError, match='Incomplete coverage'):
+        assemble.load([], False, decisions={})
+    suffix = batch(1, order[1:], checkpoints.fingerprint(), digest(view))
+    path = checkpoints.ROOT / '1-3.json'
+    path.write_text(json.dumps(suffix))
+    catalog, report, _ = assemble.load([], False, decisions={})
+    assert catalog['complete'] and report['review_queue'] == audit and report['processed'] == 3
+    path.write_text(json.dumps(dict(suffix, inputs=prefix['inputs'], snapshot=prefix['snapshot'])))
+    with pytest.raises(ValueError, match='Stale input snapshot'):
+        assemble.load([], False, decisions={})
 
 
 def test_collect_all_verified_options_once_and_choose_lossless():

@@ -9,7 +9,6 @@ from . import checkpoints
 from .catalog import _stream_entry
 from .editorial import digest
 from .enrich import sources
-from .listening import listening_order
 from .logos import attach
 from .research import gather
 from .search import augment
@@ -104,9 +103,9 @@ def main():
 
 def execute(args, router, parallel):
     frozen = checkpoints.fingerprint()
-    view = json.loads(Path('data/listening.json').read_text())
+    view, order, audit = checkpoints.production_view()
+    write_json_atomic(checkpoints.ROOT / 'review-queue.json', audit)
     shortlist = json.loads(Path('data/shortlist.json').read_text())
-    order = listening_order(view)
     snapshot = digest(view)
     if args.through is None:
         start = args.offset
@@ -115,7 +114,7 @@ def execute(args, router, parallel):
         if start >= stop:
             raise ValueError('No stations at this offset')
     else:
-        start = checkpoints.resume_offset(order, frozen, GENRE_VERSION)
+        start = checkpoints.resume_offset(order, frozen, GENRE_VERSION, snapshot)
         size, stop = args.batch_size, min(args.through, len(order))
         print(f'Checkpoint: {start}/{len(order)}; target {stop}', flush=True)
     budget, limit = args.budget, args.limit

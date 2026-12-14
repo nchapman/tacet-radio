@@ -734,7 +734,25 @@ invocation. Rerun with the same target to reuse completed checkpoints and
 cached calls from an interrupted batch. `data/pipeline/usage.jsonl` records
 new requests, reported USD, uncertain billing keys and completed outcomes;
 it is not a provider invoice. Avoid concurrent experiments writing these caches.
-Keep listening, shortlist, homepages, registry, banks and genre files frozen:
+Production requires **both** listening partitions. Before editorial selection it
+checks coverage against the shortlist and reconstructs flagged cards from
+verified registry options. `data/pipeline/review-queue.json` records each
+original flagged ID as `process`, `consolidate` (with target) or `hold` (with
+reason and any discarded endpoints). Shared names alone do not merge feeds.
+The resolver drops disputed mounts, keeps independent options, and combines
+corroborated shared endpoints and known provider renditions. It uses the
+representative's homepage for evidence, not pooled network copy. These are
+provisional delivery groups, not approved network assignments or picks.
+
+The production order is the ready partition followed by resolved cards, each
+in site-balanced order. Set `--through` to the **sum of the original partition
+sizes** to cover the whole run; it stops at the actual resolved length. Old
+checkpoints are reusable only inside the unchanged ready prefix with matching
+original input and view hashes. Assembly refuses to call that prefix complete
+while any resolved cards remain unprocessed. Held identities need a separate
+audition or better evidence, not another search or an automatic admission.
+
+Keep both listening files, verified, shortlist, homepages, registry, banks and genre files frozen:
 resume and assembly reject changed fingerprints. Use `--offset` and `--count`
 for an exact single-batch replay, not an overlapping range.
 

@@ -130,6 +130,14 @@ def test_resume_refuses_changed_frozen_inputs_and_concurrent_writer(production):
     assert len(calls) == 6
 
 
+def test_missing_review_partition_blocks_production(production):
+    run, calls = production
+    Path('data/listening-review.json').unlink(missing_ok=True)
+    with pytest.raises(FileNotFoundError, match='listening-review'):
+        run('--live')
+    assert not calls
+
+
 def test_unknown_billing_is_not_mistaken_for_zero_cost(production, monkeypatch):
     run, _ = production
     def timeout(*args, **kwargs):

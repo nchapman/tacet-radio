@@ -31,6 +31,7 @@ def test_end_to_end_repair_replays_without_changing_frozen_batch(tmp_path, monke
                          'best': {'verified': True, 'url': 'https://north.example/live', 'format': 'audio'},
                          'review': [], 'alternates': [], 'include': 1}}
     (data / 'listening.json').write_text(json.dumps(view))
+    (data / 'shortlist.json').write_text(json.dumps(view))
     run = {'name': name, 'sources': [{'url': 'https://north.example/', 'text': text}], 'indices': [0],
            'attribution': 'Channel page', 'facts': [{'source': 0, 'fact': text, 'quote': text}],
            'candidate': {**card, 'genres': ['soul']}, 'verdict': 'No soul evidence', 'status': 'rejected'}

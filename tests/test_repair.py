@@ -64,8 +64,9 @@ def test_cli_validates_frozen_batches_and_only_writes_review_plan(tmp_path, monk
     for name in checkpoints.INPUTS:
         Path('data', name).write_text('{}')
     Path('data/banks.json').write_text('{"channels": {}}')
-    view = {k: {'name': 'Jazz North', 'review': [], 'include': 1, 'domain': 'radio'} for k in 'abcd'}
+    view = {k: {'name': 'Jazz North', 'members': [k], 'review': [], 'include': 1, 'domain': 'radio'} for k in 'abcd'}
     Path('data/listening.json').write_text(json.dumps(view))
+    Path('data/shortlist.json').write_text(json.dumps(view))
     rows = {'a': rejection, 'b': {**rejection, 'status': 'uncertain_feed'},
             'c': {**rejection, 'selection': {'verdict': 'routine'}},
             'd': {**rejection, 'description_run': {'status': 'rejected'}}}
