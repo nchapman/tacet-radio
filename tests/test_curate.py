@@ -35,7 +35,29 @@ def test_fit_includes_listener_context_but_not_retrieval_or_ordering_hints():
     assert request != curate.fit_request({**BRIEF, 'criteria': 'Only live recordings.'}, RUN)
 
 
+def test_only_explicitly_quarantined_pending_judgments_can_abstain(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(enrich, 'CACHE', tmp_path)
+    args = ([STATION], {'rb-a': RUN}, [BRIEF], None, 0, 1)
+    keys = [curate.digest(p) for _, _, p in curate.requests(*args[:3])]
+    for key in keys:
+        (tmp_path / f'{key}.json').write_text('{"pending":true}')
+    with pytest.raises(ValueError, match='pending completion'):
+        curate.evaluate(*args)
+    path = tmp_path / 'data/pipeline/collection-abstentions.json'
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(keys))
+    genres, fits = curate.evaluate(*args)
+    assert genres['rb-a']['pending_billing'] and not genres['rb-a']['genres']
+    assert fits['archives']['rb-a']['score'] == 0 and fits['archives']['rb-a']['pending_billing']
+    assert json.loads((tmp_path / f'{keys[0]}.json').read_text()) == {'pending': True}
+    (tmp_path / f'{keys[0]}.json').unlink()
+    with pytest.raises(ValueError, match='not pending'):
+        curate.evaluate(*args)
+
+
 def test_evaluation_deduplicates_and_spends_only_for_changed_briefs(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(enrich, 'CACHE', tmp_path)
     sent = []
 

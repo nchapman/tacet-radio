@@ -99,7 +99,22 @@ def evaluate(stations, runs, items, token, budget, workers):
         targets[fingerprint].append((label, key))
     cards = {s['id']: s for s in stations}
     genres, judgments = {}, {b['id']: {} for b in items}
-    keys = list(payloads)
+    # A timed-out POST stays reserved. Only an explicitly reviewed fingerprint
+    # may use the existing invalid-assessment fallback on a subsequent run.
+    path = checkpoints.ROOT / 'collection-abstentions.json'
+    pending = json.loads(path.read_text()) if path.exists() else []
+    if not isinstance(pending, list) or not all(isinstance(k, str) and k in payloads for k in pending):
+        raise ValueError(f'Invalid or stale collection abstentions: {path}')
+    for k in pending:
+        reservation = enrich.CACHE / f'{k}.json'
+        if not reservation.exists() or json.loads(reservation.read_text()) != {'pending': True}:
+            raise ValueError(f'Abstention is not pending: {k}')
+        for label, key in targets[k]:
+            if label is None:
+                genres[key] = {**genre_check.assess(cards[key], None), 'request': k, 'pending_billing': True}
+            else:
+                judgments[label][key] = {**assessment(None, runs[key]), 'request': k, 'pending_billing': True}
+    keys = [k for k in payloads if k not in pending]
     print(len(keys), 'unique evaluations for', len(cards), 'cards', flush=True)
     spent = 0.0
     with ThreadPoolExecutor(workers) as pool:

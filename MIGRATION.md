@@ -890,6 +890,14 @@ so changing one brief does not repurchase other briefs or genre checks. New
 spending stops between worker groups. Retain `collection-usage.jsonl` and the
 original completion reservations. No new search, image or station fetch occurs.
 
+An uncertain collection POST stops the run. Do not delete its reservation or
+retry it. After inspecting `collection-usage.jsonl`, you can explicitly abstain
+on that judgment by listing its full request hash in a JSON array at
+`data/pipeline/collection-abstentions.json`. Keep this file with the snapshot
+for offline replay. Only current, still-pending requests qualify. They are
+marked `pending_billing` in the audit, receive no genre labels or zero fit as
+applicable, and remain unresolved for billing purposes.
+
 `data/pipeline/catalog-curated.json` contains the complete preview. Inspect
 `collection-audit.json` for tag decisions, alias mapping, nominations, fit
 judgments, duplicate exclusions, overflow and suppressed concepts. Audition
