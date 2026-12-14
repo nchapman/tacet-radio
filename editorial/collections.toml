@@ -32,6 +32,14 @@ sequence = 'Move between melodic favorites, bluesy guitars and harder rock.'
 pattern = 'classic rock|album rock|album.oriented|rock classics|rock anthems|hard rock|rock cl[aá]sico|rock nacional|\baor\b|(?:60s|70s|80s|90s|1960s|1970s|1980s|1990s).{0,45}rock|rock.{0,45}(?:60s|70s|80s|90s)'
 
 [[briefs]]
+id = 'college-radio'
+name = 'College Radio'
+description = 'Hear what students are putting on the air, from local bands to the unexpected turns of a freeform set.'
+criteria = 'Require an explicit college or university radio connection AND evidence students regularly choose, host or produce music programming. Include student-led stations with community participation. Exclude professional university-owned public radio, campus addresses alone, training workshops and occasional student slots.'
+sequence = 'Contrast student discoveries, specialist shows, local scenes and freeform sets across campuses.'
+pattern = 'student|campus|college radio|universit|univerz|universidad|hochschul|studierend|estudant|estudiantil|académica'
+
+[[briefs]]
 id = 'late-night-jazz'
 name = 'Late Night Jazz'
 description = 'Wind down with warm horns, intimate vocals and the easy swing of a small jazz club.'
@@ -64,6 +72,14 @@ sequence = 'Alternate decades, countries, rock, pop and dance.'
 pattern = '80s|90s|eighties|nineties|80er|90er|a[nñ]os (?:80|90)|années (?:80|90)|1980|1990|synth.pop|eurodance'
 
 [[briefs]]
+id = 'night-drive'
+name = 'Night Drive'
+description = 'Take the long way home with pulsing synths, cinematic electronics and the glow of 80s synthwave.'
+criteria = 'A sustained melodic electronic sound with a steady pulse and atmospheric or cinematic character. Synthwave, retrowave and outrun are strong fits. Also consider atmospheric melodic electronic grooves with clear evidence of both mood and motion. Exclude beatless ambient, harsh industrial, peak-hour club sets, general 80s hits and isolated late-night shows.'
+sequence = 'Move between retro synth hooks, cinematic instrumentals and flowing modern electronics.'
+pattern = 'synth[ -]?wave|retro[ -]?wave|outrun|dreamwave|synth.pop|synthesizer|synthesiser|synth music|night drive|cyberpunk|chillsynth|melodic (?:house|techno|electronic)|downtempo|electronica|cinematic electronic|progressive house'
+
+[[briefs]]
 id = 'indie-discovery'
 name = 'Indie Discovery'
 description = 'Find your next favorite band through new releases, local sessions and independent voices in rock and pop.'
@@ -78,6 +94,14 @@ description = 'Make room to dance to salsa, bachata, merengue, cumbia and reggae
 criteria = 'Latin social dance music or upbeat Latin club hits drive the stream. A single dance tradition qualifies. Require sustained dance repertoire, not occasional Latin hits, general Spanish-language pop, ballads or a single dance show.'
 sequence = 'Move between different rhythms, classic bands and current club sounds.'
 pattern = 'salsa|bachata|merengue|cumbia|reggaet[oó]n|timba\b|latin (?:dance|hits|urban)|tropical music|música tropical|urbano'
+
+[[briefs]]
+id = 'live-from-the-studio'
+name = 'Live from the Studio'
+description = 'Catch musicians performing for the microphone in studio sessions, intimate sets and concert broadcasts.'
+criteria = 'Regularly broadcast actual musical performances: recurring in-studio sessions, live concerts, intimate acoustic sets or original concert recordings from a dedicated archive. Require a sustained station practice or substantial recurring series. Exclude live announcers, ordinary DJ mixes, interviews alone, event listings, single appearances and one-off festival coverage.'
+sequence = 'Alternate small studio sessions, local bands and full concert performances.'
+pattern = 'live (?:in|from|music|recording|perform|session|set|concert|gig|band|showcase|acoustic)|in.studio|studio (?:concert|session|perform)|concert (?:broadcast|record|relay|series|archive)|concerts? (?:live|from|recorded)|sessions? (?:live|recorded)|concerts? en direct|diretta dal|konzertmitschnitt|livekonzert|ao vivo|en vivo'
 
 [[briefs]]
 id = 'country-roads'
@@ -104,12 +128,44 @@ sequence = 'Move from accessible dance grooves to deeper and more energetic sets
 pattern = '\bhouse\b|\bedm\b|\btrance\b|dance music|club hits|dancefloor|dance floor|club music|electronic dance|dance hits'
 
 [[briefs]]
+id = 'independent-airwaves'
+name = 'Independent Airwaves'
+description = 'Meet the local DJs, volunteers and independent broadcasters who give their communities a voice through music.'
+criteria = 'Non-campus community or independent radio where local voices, volunteers, artists or independent presenters shape a recurring music schedule. Require evidence of both independent or community operation and human programming. Exclude college, university, campus and student radio even if also community-run. Independent releases, a local address or a nonprofit label alone are insufficient.'
+sequence = 'Move between neighborhood studios, volunteer collectives and independent artist-run stations.'
+pattern = 'community|volunteer|listener.supported|independent (?:radio|station|broadcaster|online|internet)|artist.run|free[ -]?form|non.commercial|nonprofit|local (?:hosts|djs|presenters)|radio libre|associativ|comunit[aá]ri|freie[rs]? radio'
+
+[[briefs]]
 id = 'acoustic-coffeehouse'
 name = 'Acoustic Coffeehouse'
 description = 'Pull up a chair for acoustic guitars, close harmonies and songs that tell a story.'
 criteria = 'A dependable focus on intimate acoustic songs, singer-songwriters, unplugged performances or gentle contemporary folk. Require evidence of a stripped-back sound or acoustic songwriting, not a single session, a folk tag alone, instrumental guitar or a broad roots format.'
 sequence = 'Mix voices, languages and generations of songwriters.'
 pattern = 'acoustic|singer.songwriter|unplugged|coffeehouse|contemporary folk|folk.pop|cantautor|chanson|songwriters|folksinger'
+
+[[briefs]]
+id = 'reggae-and-dub'
+name = 'Reggae & Dub'
+description = 'Follow the bass from Jamaican rocksteady and roots reggae to dub mixes and sound systems around the world.'
+criteria = 'Reggae, dub, rocksteady or Jamaican sound-system traditions anchor the feed. Include regional roots scenes and reggae selectors worldwide. Exclude dub techno, dubstep, ska punk, general Caribbean hits and occasional reggae shows unless there is substantial sustained reggae or Jamaican dub programming.'
+sequence = 'Contrast classic singers, heavy dub, roots selectors and contemporary international scenes.'
+pattern = 'reggae|\bdub\b|rocksteady|rock steady|dancehall|riddim|sound[ -]?system|\bska\b|ragga\b'
+
+[[briefs]]
+id = 'crate-diggers'
+name = 'Crate Diggers'
+description = 'Dig through rare singles, overlooked album tracks and forgotten grooves with the collectors who found them.'
+criteria = 'The station regularly unearths overlooked recordings, obscure releases, B-sides or deep cuts from record collections. Require concrete evidence of a sustained commitment to rarities or digging beyond the familiar catalog. Exclude standard oldies, vinyl playback alone, general new music discovery and single specialist shows.'
+sequence = 'Contrast soul and funk finds with obscure pop, rock and discoveries from other traditions.'
+pattern = 'rarit|\brare\b|deep cuts|b.sides|obscure|overlooked|forgotten|hard.to.find|vinyl|record collect|record librar|crate dig|hidden gems|lesser.known|unissued|out.of.print|dusty|45s\b|raridades|raretés|raritäten'
+
+[[briefs]]
+id = 'sounds-of-brazil'
+name = 'Sounds of Brazil'
+description = 'From samba and choro to forró and viola caipira, explore the many sounds of Brazilian music.'
+criteria = 'The core repertoire is a Brazilian tradition or a substantial survey of Brazilian music. Include diaspora programming. Not merely based in Brazil, in Portuguese or occasionally playing Brazilian tracks.'
+sequence = 'Contrast regional traditions, instruments and eras.'
+pattern = 'brasil|brazil|samba|sertanej|forr[oó]|bossa nova|\bmpb\b|caipira|\bchoro\b|frevo|maracatu|pagode|tropicália|chorinho'
 
 [[briefs]]
 id = 'around-the-world'

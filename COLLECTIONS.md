@@ -14,7 +14,9 @@ Lead with everyday listening, familiar sounds and a few easy ways to discover so
 - **Songs you know.** Feel-Good Hits promises upbeat, familiar music across eras. 80s & 90s Throwbacks promises a particular time. Classic Rock Road Trip makes room for guitar-led album tracks alongside the hits.
 - **A way into a favorite sound.** Classical Essentials, Soul & Funk, Country Roads and Hip-Hop Essentials give listeners several starting points, from familiar records to different interpretations of the same tradition.
 - **Music to move to.** Latin Dance Party and On the Dance Floor offer different rhythms and settings: social dance traditions and contemporary Latin hits on one side, electronic club sets on the other.
-- **Something new to you.** Indie Discovery follows emerging bands and independent releases. Around the World looks for programmers who make connections across musical traditions.
+- **Something new to you.** Indie Discovery follows emerging bands and independent releases. Crate Diggers looks back through overlooked records. Around the World connects musical traditions, while Sounds of Brazil and Reggae & Dub each explore a musical world in depth.
+- **After dark.** Night Drive needs a steady pulse as well as atmosphere. A quiet ambient feed might suit Deep Focus but won’t carry a drive home.
+- **What makes radio special.** College Radio puts students in charge of the music. Independent Airwaves features community and independent programmers outside campus radio. Live from the Studio is about hearing musicians perform, not just a host broadcasting live.
 
 These are briefs, not guaranteed placements. A collection sits out if fewer than six distinct stations make a strong case. The first edition doesn’t need a shelf for every specialist interest. Keep unusual stations in the catalog and let them surprise people within a broader collection when they genuinely fit. A station can also belong to no collection at all.
 
