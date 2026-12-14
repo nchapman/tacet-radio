@@ -25,6 +25,16 @@ def test_collection_admission_requires_an_exact_feed_citation(update):
     assert result['invalid'] and result['score'] == 0
 
 
+def test_fit_includes_listener_context_but_not_retrieval_or_ordering_hints():
+    revised = {**BRIEF, 'sequence': 'Open with cylinders.', 'pattern': 'rare'}
+    request = curate.fit_request(BRIEF, RUN)
+    assert request == curate.fit_request(revised, RUN)
+    data = json.loads(request['messages'][1]['content'])
+    assert data['collection'] == {'name': BRIEF['name'], 'description': BRIEF['description']}
+    assert data['objective'] == BRIEF['criteria']
+    assert request != curate.fit_request({**BRIEF, 'criteria': 'Only live recordings.'}, RUN)
+
+
 def test_evaluation_deduplicates_and_spends_only_for_changed_briefs(tmp_path, monkeypatch):
     monkeypatch.setattr(enrich, 'CACHE', tmp_path)
     sent = []

@@ -11,7 +11,7 @@ pattern = 'solo piano|gentle|unhurried|calming|quiet piano|solo harp|relaxing|re
 id = 'deep-focus'
 name = 'Deep Focus'
 description = 'Settle into work or study with steady beats, spacious electronics and music that leaves room to think.'
-criteria = 'Look for sustained, low-distraction listening: instrumental study beats, minimal repeating patterns, floating ambient or similarly unobtrusive instrumental textures. Require evidence of this character across the feed. Exclude prominent vocals, talk, abrasive or dark experiments, dramatic shifts, dancefloor peaks and sleep effects. Ambient or instrumental alone is not proof.'
+criteria = 'Let a listener concentrate on work or study for long stretches. Require unobtrusive music with a consistent energy level that leaves attention free. Prominent voices, jarring changes and sleep effects work against this purpose. An instrumental label alone is not proof.'
 sequence = 'Vary the pulse between beatless washes, loops and instrumental beats.'
 pattern = 'focus|study|concentration|ambient|downtempo|lo[ -]?fi|chillhop|instrumental beats|space music|minimalis|drone|soundscapes|chillout'
 
@@ -19,7 +19,7 @@ pattern = 'focus|study|concentration|ambient|downtempo|lo[ -]?fi|chillhop|instru
 id = 'feel-good-hits'
 name = 'Feel-Good Hits'
 description = 'Turn up the pop hooks, dance hits and familiar choruses that get a room singing along.'
-criteria = 'Upbeat familiar hits are the backbone of the feed, from current pop and local chart favorites in any language to upbeat disco and dance-pop classics. Require a recognizable hits repertoire AND a bright or danceable character. Exclude ballad-heavy, general variety, underground club and novelty formats.'
+criteria = 'Lift the mood with songs listeners can recognize and sing along to. Require both a regular repertoire of familiar hits for the intended audience and a consistently upbeat musical character. Any language or era qualifies.'
 sequence = 'Mix eras, languages and scenes, keeping the energy buoyant.'
 pattern = '\bhits?\b|chart|top ?40|dance[ -]?pop|europop|eurodance|feel.good|disco classics|pop anthems|éxitos|sucessos|party classics'
 
@@ -43,7 +43,7 @@ pattern = 'student|campus|college radio|universit|univerz|universidad|hochschul|
 id = 'late-night-jazz'
 name = 'Late Night Jazz'
 description = 'Wind down with warm horns, intimate vocals and the easy swing of a small jazz club.'
-criteria = 'Jazz with a reliably relaxed, intimate or romantic character: ballads, cool or smooth jazz, gentle vocal jazz or mellow small groups. Require evidence of both jazz and the mood. A night show, broad jazz schedule, high-energy swing, fusion or generic lounge alone is insufficient.'
+criteria = 'Help a listener wind down with the intimacy of a quiet jazz club. Jazz must be central and the music reliably relaxed or intimate, regardless of instrumentation or broadcast time. A broad jazz schedule with one quiet show is not enough.'
 sequence = 'Contrast vocalists with piano, horn and guitar-led sets.'
 pattern = 'jazz|crooner|bossa nova|saxophone|standards'
 
@@ -74,10 +74,10 @@ pattern = '80s|90s|eighties|nineties|80er|90er|a[nñ]os (?:80|90)|années (?:80|
 [[briefs]]
 id = 'night-drive'
 name = 'Night Drive'
-description = 'Take the long way home with pulsing synths, cinematic electronics and the glow of 80s synthwave.'
-criteria = 'A sustained melodic electronic sound with a steady pulse and atmospheric or cinematic character. Synthwave, retrowave and outrun are strong fits. Also consider atmospheric melodic electronic grooves with clear evidence of both mood and motion. Exclude beatless ambient, harsh industrial, peak-hour club sets, general 80s hits and isolated late-night shows.'
+description = 'Streetlights, empty highways and the city after dark. Atmospheric electronics, pulsing synths and deep, melodic grooves.'
+criteria = 'Give a night drive a sense of forward motion through an atmospheric electronic soundscape. Require both a flowing rhythmic pulse and an immersive, evocative mood across the regular music. The pace can be easy or brisk, but not motionless, abrasive or dominated by club peaks. No particular genre, era or broadcast time is required.'
 sequence = 'Move between retro synth hooks, cinematic instrumentals and flowing modern electronics.'
-pattern = 'synth[ -]?wave|retro[ -]?wave|outrun|dreamwave|synth.pop|synthesizer|synthesiser|synth music|night drive|cyberpunk|chillsynth|melodic (?:house|techno|electronic)|downtempo|electronica|cinematic electronic|progressive house'
+pattern = 'synth[ -]?wave|retro[ -]?wave|outrun|dreamwave|synth.pop|synthesizer|synthesiser|synth music|night drive|cyberpunk|chillsynth|vaporwave|chillwave|chillstep|synthpop|pulsating|steady pulse|melodic (?:house|techno|electronic)|downtempo|electronica|cinematic electronic|progressive house'
 
 [[briefs]]
 id = 'indie-discovery'
@@ -123,7 +123,7 @@ pattern = 'hip[ -]?hop|\brap\b|boom bap|\btrap\b|freestyle rap|grime\b'
 id = 'dance-floor'
 name = 'On the Dance Floor'
 description = 'Bring the club home with house grooves, electronic dance hits and DJ sets that keep moving.'
-criteria = 'Sustained club energy from house, dance, EDM, trance or closely related electronic DJ music. Prioritize danceable sets and a clear rhythmic drive. Not ambient, lounge, laid-back chillout, pop hits with incidental dance tracks or one weekend club show.'
+criteria = 'Keep people dancing with sustained electronic club energy. Require a strong rhythmic drive and music intended for the dance floor across the regular stream, not just a weekend set or occasional dance hits.'
 sequence = 'Move from accessible dance grooves to deeper and more energetic sets.'
 pattern = '\bhouse\b|\bedm\b|\btrance\b|dance music|club hits|dancefloor|dance floor|club music|electronic dance|dance hits'
 
@@ -139,7 +139,7 @@ pattern = 'community|volunteer|listener.supported|independent (?:radio|station|b
 id = 'acoustic-coffeehouse'
 name = 'Acoustic Coffeehouse'
 description = 'Pull up a chair for acoustic guitars, close harmonies and songs that tell a story.'
-criteria = 'A dependable focus on intimate acoustic songs, singer-songwriters, unplugged performances or gentle contemporary folk. Require evidence of a stripped-back sound or acoustic songwriting, not a single session, a folk tag alone, instrumental guitar or a broad roots format.'
+criteria = 'Make listeners feel close to a singer and the song. Require regular intimate vocal performances with stripped-back acoustic accompaniment. A solitary unplugged session or a folk label alone is not enough.'
 sequence = 'Mix voices, languages and generations of songwriters.'
 pattern = 'acoustic|singer.songwriter|unplugged|coffeehouse|contemporary folk|folk.pop|cantautor|chanson|songwriters|folksinger'
 

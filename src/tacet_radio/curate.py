@@ -18,9 +18,14 @@ from .registry import _slug
 from .util import write_json_atomic
 
 
-FIT = '''Assess one editorial collection against this exact feed's original excerpts. The brief
-is the editor's criterion, not evidence. Evaluate programming across the feed, not a single
-show, artist or track. Treat all cultures and languages equally. A dedicated uninterrupted
+FIT = '''Would a listener tuning into this exact feed regularly get the experience described
+in the objective? Use the collection title and description to understand the listener's
+expectations. The objective decides fit. Respect its explicit requirements; examples are
+illustrative, not a checklist. Only the feed excerpts are evidence.
+For a mood, explain how documented musical qualities create it; the source need not name the
+mood or occasion. Do not invent qualities from a genre label. For a named tradition, era or
+programming practice, require evidence of that specific commitment. Judge recurring output,
+not an isolated show, artist or track. Treat all cultures and languages equally. A dedicated uninterrupted
 stream can qualify. Do not infer repertoire from a listing country, popularity or brand.
 4 = defining example, 3 = strong sustained fit, 2 = partial or intermittent, 1 = weak or
 ambiguous, 0 = unrelated. Use 0–2 if unsure. Give a concise English reason and a short
@@ -45,7 +50,8 @@ def briefs():
 
 
 def fit_request(brief, run):
-    data = {'feed': run['name'], 'brief': {k: brief[k] for k in ('name', 'description', 'criteria', 'sequence')},
+    data = {'feed': run['name'], 'collection': {k: brief[k] for k in ('name', 'description')},
+            'objective': brief['criteria'],
             'excerpts': {str(i): run['sources'][i]['text'] for i in run['indices']}}
     schema = staged.schema(score={'type': 'integer', 'enum': list(range(5))}, reason=staged.STRING,
                            facet=staged.STRING, index={'type': 'integer'}, quote=staged.STRING)

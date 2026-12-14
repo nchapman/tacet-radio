@@ -33,12 +33,18 @@ Before adding a brief, answer four questions:
 
 Choose concepts together. Examples help evaluate an idea; they aren’t permanent picks. The pipeline may suggest future concepts but doesn’t publish them on its own.
 
+## Write the objective before the examples
+
+Write `criteria` as a standalone answer to **what should a listener reliably get when they tune in?** State the qualities that must be present together and the boundary that would break the promise. Leave illustrative lists to the public description, retrieval pattern or sequencing notes. Read the title, description and criteria together: would an unexpected candidate that delivers on the promise get a fair hearing?
+
+For Night Drive, the test is whether the electronic music creates both forward motion and atmosphere. A station needn’t say “night drive” or play a particular genre. A beatless stream misses the motion; a relentless peak-hour set misses the mood. For College Radio, students actually shaping the music is part of the promise, not an example. A station sounding adventurous doesn’t establish that.
+
 ## How membership works
 
 1. **Find leads.** Each brief’s pattern searches accepted station names, descriptions, genres, facts and original quotations. No new searches. A keyword match never earns membership.
-2. **Judge each feed.** A separate judgment sees the brief and feed-specific excerpts, not the draft description or genre guesses. Scores run from 0 (unrelated) to 4 (defining). A 3 or 4 also needs a matching quote from the specified excerpt. This verifies the text, not the interpretation. The private audit keeps the reason, quote, index and source URL.
+2. **Judge each feed.** The title and public description give listener context. The objective decides fit, and the named feed’s excerpts supply the evidence. The evaluator does not see retrieval patterns, sequencing notes, draft cards or genre guesses. Scores run from 0 (unrelated) to 4 (defining). A 3 or 4 also needs a matching quote from the specified excerpt. This verifies the text, not the interpretation. The private audit keeps the reason, quote, index and source URL.
 3. **Sequence for discovery.** Open with a strongest fit, then vary programming families, musical distinctions and genres. Limit known bank or network siblings to two, space shared sites and avoid obvious alias pairs. Prior appearances break ties, then stable IDs. Never pad. This edition caps collections at 16.
-4. **Refresh.** Reuse judgments while the brief, evidence and evaluation rules remain unchanged. Playback failures trigger reselection from the surviving eligible pool, not weaker scores. Featured picks and network identities remain separate editorial decisions.
+4. **Refresh.** Reuse judgments while the title, description, objective, feed input and evaluation rules remain unchanged. Sequencing notes do not affect scores; changing a pattern may nominate new candidates. Playback failures trigger reselection from the surviving eligible pool, not weaker scores. Featured picks and network identities remain separate editorial decisions.
 
 ## Listening and release
 
