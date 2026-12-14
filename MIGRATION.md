@@ -920,6 +920,29 @@ IDs and vetoes specific fit request hashes. These are negative decisions, not
 picks. The audit retains the original fit score and reason. After automatic
 assessment, `editorial/corrections.toml` can replace an exact draft description
 and remove unsupported tags. Check `inactive_corrections` when drafts change.
+
+### Write short station captions
+
+`editorial/captions.toml` is the last copy pass for curated catalogs. Each
+station ID maps to `[digest(corrected_description), caption]`, using
+`tacet_radio.editorial.digest` on the exact string after corrections. Work
+from the verified description, not the name, tags or another feed. Keep the
+longer draft for evidence checks, identity review and collection selection.
+The caption replaces only the displayed `description`.
+
+Write one plain sentence or short phrase. Aim for 60–90 characters, never
+more than 90. Shorter is fine. Pick one thing a listener can expect to hear:
+an instrument, a particular show, a period or a couple of artists. Keep
+qualifiers like “mostly” and “on Sundays”. Skip slogans, wordplay, generic
+listening advice and lists that repeat the genre tags.
+
+Check `pending_captions` in `data/pipeline/collection-audit.json` before
+staging. Missing or changed drafts keep their full description rather than
+receiving stale or truncated text. To update a pending entry, read its
+`description` from the curated preview, calculate its digest, and edit the
+caption. Replay `uv run python -m tacet_radio.curate --reconsidered` offline.
+Refresh the frozen edition to carry new captions into playback automation.
+
 After local release review, see [AUTOMATION.md](AUTOMATION.md) to freeze an
 edition for private playback refreshes; no upload occurs during local staging.
 

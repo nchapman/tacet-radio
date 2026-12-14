@@ -157,6 +157,24 @@ def correct(stations, edits):
     return applied
 
 
+def apply_captions(stations, captions):
+    """Keep the verified draft when a caption is missing or no longer matches."""
+    pending = []
+    for station in stations:
+        key = station['id']
+        if key not in captions:
+            pending.append(key)
+            continue
+        fingerprint, text = captions[key]
+        if fingerprint != digest(station['description']):
+            pending.append(key)
+            continue
+        if not staged.nonempty(text) or not text.isprintable() or text.strip() != text or len(text) > 90:
+            raise ValueError(f'Invalid caption: {key}')
+        station['description'] = text
+    return pending
+
+
 def reviewed_stations(stations, holds, featured):
     held = set(holds)
     kept = []
@@ -173,6 +191,8 @@ def build(token=None, budget=0, workers=4, *, reconsidered=False):
     items = briefs()
     holds_path = Path('editorial/review-holds.toml')
     corrections_path = Path('editorial/corrections.toml')
+    captions_path = Path('editorial/captions.toml')
+    captions = tomllib.loads(captions_path.read_text())
     holds = tomllib.loads(holds_path.read_text())
     corrections = tomllib.loads(corrections_path.read_text())
     runs = {}
@@ -197,14 +217,17 @@ def build(token=None, budget=0, workers=4, *, reconsidered=False):
                 fit.update(original_score=fit['score'], score=0, review_hold=reason)
     applied = correct(checked, corrections)
     collections, audit = sequence(checked, items, fits, families)
+    identities_audit = identity_review.review(checked, banks)
+    pending = apply_captions(checked, captions)
     if (checkpoints.fingerprint() != base['inputs'] or items != briefs()
+            or captions != tomllib.loads(captions_path.read_text())
             or holds != tomllib.loads(holds_path.read_text())
             or corrections != tomllib.loads(corrections_path.read_text())):
         raise ValueError('Inputs or editorial decisions changed while curating')
     report = {'inputs': base['inputs'], 'snapshot': base['snapshot'], 'merges': merges,
               'review_holds': holds, 'corrections': applied, 'inactive_corrections': sorted(corrections.keys() - set(applied)),
               'genres': genres, 'fits': fits, 'sequence': audit, 'briefs': items, 'families': families,
-              'identity_review': identity_review.review(checked, banks)}
+              'identity_review': identities_audit, 'pending_captions': pending}
     return {**preview, 'stations': checked, 'station_count': len(checked), 'collections': collections}, report
 
 

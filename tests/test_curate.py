@@ -1,5 +1,8 @@
 from datetime import datetime, timezone
 import json
+from pathlib import Path
+import re
+import tomllib
 
 import pytest
 import requests
@@ -25,7 +28,33 @@ def test_collection_admission_requires_an_exact_feed_citation(update):
     assert result['invalid'] and result['score'] == 0
 
 
-@pytest.mark.parametrize('name', ['corrections', 'review-holds'])
+def test_editorial_captions_have_draft_fingerprints_and_fit_station_cards():
+    captions = tomllib.loads(Path('editorial/captions.toml').read_text())
+    assert captions
+    for key, (fingerprint, text) in captions.items():
+        assert re.fullmatch('[0-9a-f]{64}', fingerprint), key
+        assert text.isprintable() and text.strip() == text and 0 < len(text) <= 90, key
+
+
+def test_caption_only_replaces_the_matching_corrected_description():
+    card = STATION.copy()
+    other = {**card, 'id': 'rb-b'}
+    captions = {'rb-a': [curate.digest(card['description']), 'Old recordings.']}
+    assert curate.apply_captions([card, other], captions) == ['rb-b']
+    assert card == {**STATION, 'description': 'Old recordings.'}
+    assert other['description'] == STATION['description']
+    card['description'] = 'A different program.'
+    assert curate.apply_captions([card], captions) == ['rb-a']
+    assert card['description'] == 'A different program.'
+
+
+@pytest.mark.parametrize('text', ['', ' leading', 'trailing ', 'Line\nbreak.', 'x' * 91, None])
+def test_invalid_caption_is_not_silently_truncated(text):
+    with pytest.raises(ValueError, match='Invalid caption'):
+        curate.apply_captions([STATION.copy()], {'rb-a': [curate.digest(STATION['description']), text]})
+
+
+@pytest.mark.parametrize('name', ['corrections', 'review-holds', 'captions'])
 def test_reject_editorial_changes_during_evaluation(tmp_path, monkeypatch, name):
     monkeypatch.chdir(tmp_path)
     editorial = tmp_path / 'editorial'
@@ -33,6 +62,7 @@ def test_reject_editorial_changes_during_evaluation(tmp_path, monkeypatch, name)
     (editorial / 'stations.toml').write_text('[stations]')
     (editorial / 'review-holds.toml').write_text('[stations]\n[fits]')
     (editorial / 'corrections.toml').write_text('')
+    (editorial / 'captions.toml').write_text('')
     (tmp_path / 'data').mkdir()
     (tmp_path / 'data/banks.json').write_text('{"channels":{}}')
     preview = {'stations': [], 'featured': [], 'collections': []}
