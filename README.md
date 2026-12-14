@@ -1,164 +1,62 @@
-# Tacet Radio — catalog pipeline
+# Tacet Radio
 
-Builds a curated internet-radio catalog for an audiophile music server:
-the cream of the crop, for people who care about music and sound.
+A curated catalog of music radio from around the world. Find a station by what it plays, or start with a collection like **Slow Mornings**, **College Radio**, or **Sounds of Brazil**.
 
-The catalog is **seed-first**: human-curated station lists are the source
-of taste. [radio-browser.info](https://www.radio-browser.info/) is the
-enrichment layer — each station resolves to its upstream `stationuuid`
-for live metadata, health checks, and player click reporting. Stations
-that don't resolve upstream stay in the catalog as seed-only entries and
-play straight from their seed URLs.
+[Download the complete catalog](https://github.com/nchapman/tacet-radio/releases/latest/download/tacet-radio.v1.zip) · [Browse releases](https://github.com/nchapman/tacet-radio/releases)
 
-Every stream URL is **probed at generation time** with a bounded GET and
-classified (HLS / playlist wrapper / direct audio). URLs that fail to
-probe are dropped; stations with no surviving URL leave the catalog.
-Players never have to guess or probe at playback time.
+[Version 0.5.0](https://github.com/nchapman/tacet-radio/releases/tag/v0.5.0) includes **4,063 stations in 110 countries**, 4,893 playback-checked streams, and 22 collections. The catalog points to broadcasters’ streams; it doesn't contain or host the audio.
 
-## Pipeline
+## Try a collection
 
-1. **Download** — shallow-clone each curated source repo (commit recorded).
-   Sources live in `config.toml` (`[[seed_sources]]`), attributed with license.
-2. **Parse** — m3u playlists: `#EXTINF` titles, `# Homepage:` comments,
-   `# Group:` / `#EXTGENRE:` genres; `DEMOTED/` entries flagged, not dropped.
-3. **Merge** — the same station across sources is matched by normalized name
-   or shared stream URL; sources, URLs, and metadata are unioned with provenance.
-4. **Resolve** — each nomination is matched against radio-browser: the seed's
-   own stream URL first (exact identity), then a hybrid name matcher. Weak
-   matches are kept for review, never attached — a wrong identity means wrong
-   clicks. Near-tied same-family candidates prefer higher bitrate.
-5. **Artwork** — homepage `og:image` / `twitter:image` / apple-touch-icon
-   extraction is preferred; the upstream favicon is the fallback.
-6. **Probe** — check each stream URL with a bounded GET (5s connect,
-   8s read, 64 KiB cap, one retry). Open-ended audio normally needs only
-   32 KiB; slower streams can use a partial sample at the deadline. Format is sniffed from the body
-   first (`#EXTM3U`/`#EXT-X-` → HLS, `[playlist]` → wrapper, audio magic
-   bytes or `audio/*` header → direct), then the header. Failures are
-   dropped, not guessed. `--no-probe` ships unverified URLs.
-
-Outputs:
-
-- **`data/catalog.json` — the integration artifact.** Flat, stable schema;
-  everything a player needs (see below). Published as a GitHub release asset.
-- `data/seeds.json` — the working file: full provenance, match scores, weak
-  candidates, and resolve metadata for review and debugging.
-
-## Integration artifact (`catalog.json`)
-
-```jsonc
-{
-  "schema_version": 3,
-  "generated_at": "2026-01-01T00:00:00+00:00",
-  "sources": [ { "name": "…", "repo": "…", "license": "…", "commit": "…" } ],
-  "station_count": 515,
-  "stations": [
-    {
-      "id": "kcrw",                    // stable slug, unique within a release
-      "name": "KCRW",
-      "genre": "Eclectic",             // from seed curation; may be null
-      "homepage": "https://…",         // may be null
-      "artwork": "https://…/logo.png", // may be null
-      "urls": ["https://…/stream"],    // probe-verified; first is primary
-      "streams": [                     // per-URL probe results (schema v3)
-        {
-          "url": "https://…/stream",
-          "format": "audio",           // audio | hls | playlist | unknown
-          "content_type": "audio/mpeg",
-          // Optional audio-quality facts, present only when detected:
-          "codec": "mp3",              // mp3 | aac | opus | vorbis | flac
-          "profile": "AAC-LC",         // AAC profile when parsed
-          "bitrate": 128,              // kbps
-          "bitrate_source": "icy-br",  // icy-br | measured
-          "sample_rate": 44100,        // Hz
-          "channels": 2,
-          "renditions": [              // HLS masters only: advertised variants
-            {
-              "bandwidth_kbps": 320,   // delivery bandwidth, not audio bitrate
-              "codecs": "mp4a.40.2",
-              "bitrate": 256,          // measured audio bitrate, when probed
-              "bitrate_source": "measured",
-              "url": "https://…/hi.m3u8"
-            }
-          ]
-        }
-      ],
-      "radiobrowser": {                // null when seed-only (still playable)
-        "stationuuid": "…",            // for live lookup + click reporting
-        "codec": "AAC", "bitrate": 256,
-        "country": "United States", "language": "english",
-        "lastcheckok": true,           // upstream health (~7-day cycle)
-        "lastchecktime": "2026-01-01T00:00:00Z"
-      }
-    }
-  ]
-}
-```
-
-Fetch the latest release:
+The ZIP contains the station catalog, ordered collections, and artwork from the same release. No Python setup or API keys are needed. With `curl`, `unzip`, and `jq`, run this in an empty directory to see the first three stations in Slow Mornings and their primary stream URLs:
 
 ```sh
-curl -sL https://github.com/nchapman/tacet-radio/releases/latest/download/catalog.json
+curl -fL https://github.com/nchapman/tacet-radio/releases/latest/download/tacet-radio.v1.zip -o radio.zip
+unzip -q radio.zip
+jq -r --slurpfile catalog catalog.json '
+  INDEX($catalog[0].stations[]; .id) as $stations
+  | .collections[] | select(.id == "slow-mornings")
+  | .station_ids[:3][] | $stations[.]
+  | [.name, .streams[0].url] | @tsv
+' collections.json
 ```
 
-The generator runs `ffprobe` offline on a bounded direct-stream sample
-or up to two complete HLS segments (2 MB each). It reads codec, profile,
-sample rate, and channel count from the audio track when available.
-A failed metadata scan doesn't remove an otherwise responsive stream.
-`.pls` wrappers are resolved one level deep and their playable targets
-are appended to `streams`.
+Open a URL in a player that supports internet radio. If a stream is unavailable or the player doesn't support its format, try another entry in the station's `streams` list.
 
-`bitrate` is in kbps. Its `bitrate_source` distinguishes:
+## How stations earn a place
 
-- `icy-br`: the direct stream's server-advertised rate, used when available.
-- `measured`: total audio packet bits divided by total audio packet duration
-  as reported by FFprobe, rounded to the nearest kbps. This sample estimate
-  can vary with the program and may include codec framing such as ADTS headers.
-  Direct samples omit the last packet because it may be incomplete.
+[Radio Browser](https://www.radio-browser.info/) supplies candidates. The editorial question is **what would bring a listener back?** A distinctive repertoire matters as much as a recognizable programming voice. A continuous dub stream can earn a place alongside a freeform college station or a broadcaster with a deep concert archive. The same standard applies across languages, eras, and musical traditions. There's no target size, minimum bitrate, or logo requirement.
 
-HLS `renditions[].bandwidth_kbps` is advertised delivery bandwidth, never
-a substitute for audio bitrate. Ambiguous tracks, encrypted segments,
-byte ranges, and playlists requiring initialization segments are left
-unmeasured.
+- **Identify the feed.** Combine alternate ways to hear the same programming while keeping distinct regional and specialist feeds separate. FIP Jazz, for example, has one card with multiple streams. A shared name alone isn't enough to merge stations.
+- **Check the description.** Model-assisted selection and writing use cached sources about the specific feed. A separate verification pass checks the claims. Evidence about a sibling channel or a single episode doesn't establish the whole station's sound.
+- **Build collections for listening.** Each [collection brief](editorial/collections.toml) describes a listening experience. The pipeline checks playback and reselects from qualifying stations when a stream goes down. Collections need at least six stations; they aren't padded to meet a quota. Featuring and network assignments remain human decisions.
 
-Demoted entries and an explicit exclusion list (`[catalog] exclude` in
-`config.toml`) are omitted. Seasonal and novelty stations are kept —
-listener choice, not editorial filtering. Players report plays via
-`/json/url/{stationuuid}` when `radiobrowser` is present.
+## Use the release in a player
 
-## Usage
+Prefer the ZIP when you need artwork or a consistent snapshot. For metadata alone, the two JSON files are also published separately:
 
-Install FFmpeg (which supplies `ffprobe`) and put `ffprobe` on the catalog
-generator's `PATH` for audio metadata and bitrate measurements. Without it,
-URL checks, playlist parsing, and server-advertised rates still work.
-Players don't need FFmpeg to read the catalog.
+| Asset | How to use it |
+| --- | --- |
+| [catalog.json](https://github.com/nchapman/tacet-radio/releases/latest/download/catalog.json) · schema 4 | Index `stations` by `id`, not by name. Each card includes a description, ordered `genres`, and one or more `streams` in playback preference order. `urls` mirrors that order. |
+| [collections.json](https://github.com/nchapman/tacet-radio/releases/latest/download/collections.json) · schema 1 | Preserve the order of `collections` and each collection's `station_ids`. Resolve those IDs against the matching catalog. |
+| `artwork/` · ZIP only | Resolve each station's `artwork` path relative to the bundle root. Use a fallback when it's `null`. |
+
+A stream's `checked_at` records when it was tested, not a guarantee of availability. Use its `format` and optional codec and bitrate metadata to choose a compatible stream. Keep playback fallbacks even if the first URL works today.
+
+For Radio Browser attribution, `radiobrowser` is a list of upstream records. Use the selected stream's `stationuuids` for exact URL matches. Don't report a play against an arbitrary station-level record when the stream has no match.
+
+## Work on the pipeline
+
+Use Python 3.11+ and [uv](https://docs.astral.sh/uv/) to run the tests from a checkout:
 
 ```sh
-uv sync
-uv run tacet-radio                # full run: download, merge, resolve
-uv run tacet-radio --no-resolve   # parse/merge only, offline
-uv run tacet-radio --limit 20     # quick dev run
-uv run pytest
+uv run --locked pytest -q
 ```
 
-## Credit
+Building a new edition also requires FFmpeg's `ffprobe` and local production data. A checkout doesn't include the registry, evidence caches, or editorial evaluations. To use the catalog, download a release instead of rebuilding it.
 
-Every station name, stream URL, homepage, and genre traces back to one of
-two human-curated lists; the commit each release was built from is recorded
-in `catalog.json` (`sources[]`):
+- [Catalog production](MIGRATION.md) — discovery, evidence, editorial review, and [local release staging](MIGRATION.md#stage-a-local-release-candidate).
+- [Collection design](COLLECTIONS.md) — how briefs, scoring, and sequencing work.
+- [Playback automation](AUTOMATION.md) — refresh a frozen edition without buying new searches or model evaluations. Staging does not publish a release.
 
-- [mikepierce/internet-radio-streams](https://github.com/mikepierce/internet-radio-streams)
-  — unlicensed; facts (names, URLs) ingested with attribution
-- [deroverda/recommended-radio-streams](https://github.com/deroverda/recommended-radio-streams)
-  — CC0-1.0
-
-Upstream station identity, health, and metadata come from
-[radio-browser.info](https://www.radio-browser.info/).
-
-## Etiquette & licensing
-
-This project follows the radio-browser API rules: DNS mirror discovery with
-failover, a real User-Agent, and polite request rates. Player apps (not this
-pipeline) must report plays via `/json/url/{stationuuid}` at play time.
-
-We ingest facts (station names, stream URLs) and community metadata; check
-each source's license before redistributing its creative content.
+Station artwork and broadcasts belong to their respective rights holders. Inclusion in the catalog doesn't grant permission to redistribute them.
