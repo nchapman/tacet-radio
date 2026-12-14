@@ -179,6 +179,8 @@ def files(catalog, collections, root):
         if len(data) > MAX_JSON_BYTES:
             raise ValueError(f'Oversized document: {name}')
         yield name, data
+    for name in ('LICENSE-CATALOG.md', 'THIRD_PARTY.md'):
+        yield name, Path(__file__).with_name(name).read_bytes()
     for path in sorted({s['artwork'] for s in catalog['stations'] if s['artwork'] is not None}):
         if not re.fullmatch(r'artwork/[0-9a-f]{64}\.png', path):
             raise ValueError(f'Invalid artwork path: {path}')

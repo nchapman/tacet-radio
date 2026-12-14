@@ -989,6 +989,7 @@ comes from the latest playback check. The command never uploads, replaces
   `editorial/catalog.toml` are for non-curated builds only.
   Overlap between collections is allowed. Duplicate, empty or dangling picks
   are not. Rerun offline for editorial edits while checks remain fresh.
+- `LICENSE-CATALOG.md` and `THIRD_PARTY.md`: catalog reuse terms and source credits.
 - `artwork/`: only the referenced, hash-checked PNGs. Keep these relative paths
   intact. The v3 consumer must be updated before adopting this bundle.
 

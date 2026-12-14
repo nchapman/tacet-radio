@@ -66,4 +66,8 @@ Building a new edition also requires FFmpeg's `ffprobe` and local production dat
 - [Collection design](COLLECTIONS.md) — how briefs, scoring, and sequencing work.
 - [Playback automation](AUTOMATION.md) — refresh a frozen edition without buying new searches or model evaluations. Staging does not publish a release.
 
-Station artwork and broadcasts belong to their respective rights holders. Inclusion in the catalog doesn't grant permission to redistribute them.
+## Licensing
+
+- **Software:** [Apache License 2.0](LICENSE).
+- **Original catalog work:** [CC BY 4.0](src/tacet_radio/LICENSE-CATALOG.md) covers Tacet Radio’s editorial writing, collection briefs, and selection and arrangement of stations. You can reuse and adapt this work, including commercially, with credit and an indication of any changes.
+- **Third-party material:** See [sources and credits](src/tacet_radio/THIRD_PARTY.md). Neither license grants rights to station artwork, trademarks, or broadcasts.

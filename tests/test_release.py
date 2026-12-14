@@ -186,7 +186,10 @@ def test_repeatable_archive_matches_directory_and_does_not_replace_existing_file
         archive = release.stage(out, catalog, collections, tmp_path)
         assert archive == tmp_path / f'{i}.v1.zip'
         with ZipFile(archive) as z:
-            assert sorted(z.namelist()) == [logo, 'catalog.json', 'collections.json']
+            assert sorted(z.namelist()) == ['LICENSE-CATALOG.md', 'THIRD_PARTY.md', logo,
+                                            'catalog.json', 'collections.json']
+            assert b'https://creativecommons.org/licenses/by/4.0/' in z.read('LICENSE-CATALOG.md')
+            assert b'Radio Browser' in z.read('THIRD_PARTY.md')
             for name in z.namelist():
                 assert z.read(name) == (out / name).read_bytes()
     assert archive.read_bytes() == (tmp_path / '0.v1.zip').read_bytes()
