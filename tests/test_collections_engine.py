@@ -137,3 +137,32 @@ def test_duplicate_ids_rejected():
         sequence(cards('aa'), [], {}, {})
     with pytest.raises(ValueError, match='Duplicate brief'):
         sequence([], [brief('one'), brief('one')], {}, {})
+
+
+@pytest.mark.parametrize('families', [{}, dict.fromkeys('ab', 'caprice')])
+def test_caprice_brand_suffix_spaces_distinct_programs_without_suppressing_them(families):
+    stations = cards('abcdef')
+    stations[0].update(name='Funk - Radio Caprice', homepage='http://www.radcap.ru/funk.html',
+                       urls=['http://79.111.119.111:8004/funk'])
+    stations[1].update(name='Soul Blues - Radio Caprice', homepage='http://radcap.ru/soulblues.html',
+                       urls=['http://79.111.14.76:8004/soulblues'])
+    rows, audit = sequence(stations, [brief('one')], {'one': fits('abcdef')}, families)
+    assert audit['one']['duplicates'] == {}
+    assert rows[0]['station_ids'] == list('acdefb')
+
+
+def test_radio_art_missing_bank_entries_count_for_spacing_not_identity():
+    stations = cards('abcdefg')
+    stations[0].update(name='Radio Art - Jazz Ballads', homepage='https://www.radioart.com/',
+                       urls=['https://live.radioart.com/fJazz_ballads.mp3'])
+    stations[1].update(name='Yoga Radio Art', urls=['http://air.radioart.online/hYoga.mp3'])
+    stations[2].update(name='Radio Art - Solo Harp', streams=[{'url': 'https://live.radioart.com/fSolo_harp.mp3'}])
+    stations[3].update(name='Radio Art - Other', urls=['https://notradioart.com/other'])
+    stations[4].update(urls=['https://live.radioart.com/unrelated'])
+    families = {'a': 'radio-art'}
+    original = deepcopy(stations)
+    rows, audit = sequence(stations, [brief('one')], {'one': fits('abcdefg')}, families)
+    assert rows[0]['station_ids'] == list('adefgb')
+    assert audit['one']['duplicates'] == {}
+    assert audit['one']['overexposed'] == ['c']
+    assert stations == original and families == {'a': 'radio-art'}

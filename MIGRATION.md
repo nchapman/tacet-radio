@@ -886,13 +886,19 @@ uv run python -m tacet_radio.release --partial --live --output data/preview-v4
 # Full coverage required; replay refinements offline, refresh playback only.
 uv run python -m tacet_radio.release --curated --live --output data/release-candidate
 # Omit --live to reuse final playback checks from the last 24 hours.
+# Compare the directory and ZIP, then prepare private QA notes and listening queue.
+uv run python -m tacet_radio.release_review data/release-candidate
 ```
 
 Both commands reassemble numbered batches and editorial decisions locally;
 optional positional batch paths work as for `assemble` except with `--refined`
 (repairs and consolidation) and `--curated` (also tag checks and automated
 collections), which always replay the complete default batch set. `--live` rechecks all
-preview streams using bounded fetches and local ffprobe, without paid calls.
+eligible preview streams using bounded fetches and local ffprobe, without paid calls.
+`release_policy.py` quarantines known wrong deliveries, promotional wrappers,
+and recognized captured listener, consent and session parameters before fetching
+or distributing them. It never rewrites a URL or transfers attribution. Exact
+rejected artwork hashes lose their palettes as well; a new logo remains eligible.
 Final results live in `.cache/release-checks-v1`, separate from intake. Missing,
 expired, future or mismatched checks block staging. Failed streams are omitted;
 working alternatives are ranked using fresh audio measurements. A station with
@@ -919,12 +925,22 @@ comes from the latest playback check. The command never uploads, replaces
   checks retain MIME, playlist target type and measured HLS rendition details,
   not temporary child URLs. Refresh pre-metadata checks with `--live`.
 - `collections.json`, schema 1: `collections` is an ordered array of objects
-  with `id`, `name`, `description` and ordered `station_ids`. Define one
-  `[collections.slug]` table per collection in `editorial/catalog.toml`.
+  with `id`, `name`, `description` and ordered `station_ids`. The curated
+  edition uses `editorial/collections.toml`; explicit lists in
+  `editorial/catalog.toml` are for non-curated builds only.
   Overlap between collections is allowed. Duplicate, empty or dangling picks
   are not. Rerun offline for editorial edits while checks remain fresh.
 - `artwork/`: only the referenced, hash-checked PNGs. Keep these relative paths
   intact. The v3 consumer must be updated before adopting this bundle.
+
+`release_review` expects the matching full `data/pipeline/catalog-curated.json`
+(or pass `--preview PATH`). It checks canonical files against the staged archive
+and writes sibling `.review.json` and `.m3u8` files outside the bundle. The report
+separates policy holds from eligible streams that failed playback, counts primary
+fallbacks and records the archive SHA-256. The queue uses final primary URLs in
+featured and collection-opener order; append `--listen ID` for each additional
+audition. These are private working files, not release assets. The review does
+not refresh checks or verify that a listener will hear the advertised program.
 
 ## Implementation backlog
 

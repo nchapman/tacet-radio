@@ -26,6 +26,31 @@ def sample():
     return preview, checks, registry
 
 
+def test_verified_listener_bound_url_cannot_be_distributed_or_claimed(sample):
+    preview, checks, registry = sample
+    blocked = 'https://a.example/live?listenerId=' + 'a' * 32
+    preview['stations'][0]['urls'].append(blocked)
+    checks['a']['checks'].append(check(blocked, 'flac'))
+    registry['a']['listings']['uid']['url'] = blocked
+    catalog, collections, _ = release.build(*sample, NOW)
+    row = catalog['stations'][0]
+    assert row['urls'] == ['https://a.example/live']
+    assert row['radiobrowser'][0]['url'] is None
+    row['urls'][0] = row['streams'][0]['url'] = blocked
+    with pytest.raises(ValueError, match='Invalid stream URLs'):
+        release.validate(catalog, collections)
+
+
+def test_known_placeholder_drops_palette_not_station(sample):
+    station = sample[0]['stations'][0]
+    station.update(artwork='artwork/fceaf7d441eaa7f491e3d8a8aa054e2f2306ec7ccdbf8a96074640e951332fe0.png',
+                   artwork_colors=['#ffffff'])
+    catalog, _, _ = release.build(*sample, NOW)
+    row = catalog['stations'][0]
+    assert row['artwork'] is None and row['artwork_colors'] == []
+    assert station['artwork'] is not None
+
+
 def test_recheck_promotes_working_alternatives_and_refreshes_stream_facts(sample):
     preview, checks, registry = sample
     preview['stations'][0]['urls'] += ['https://a.example/bad', 'https://a.example/new']

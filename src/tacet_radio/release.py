@@ -12,6 +12,15 @@ from . import assemble, harvest, verify
 from .catalog import _stream_entry
 from .listening import option_rank
 from .registry import _slug
+from .release_policy import hold_reason
+
+# Exact rejected images, not station bans. Replacement artwork remains eligible.
+REJECTED_ART = {
+    'artwork/fceaf7d441eaa7f491e3d8a8aa054e2f2306ec7ccdbf8a96074640e951332fe0.png',  # WordPress
+    'artwork/c51257bcf0eb72785092cf2ce442eab66a70e8ccfd0cc5804670ad70f4f6c0f7.png',  # WordPress
+    'artwork/38d72a51d7f0fd8c4ecc1898955e9a39432b46846c6a30c1d1e562de683bebff.png',  # clipped logo
+    'artwork/cc9087d965c5d1b2acba88d247b1df619ad29f20ae071d52b6ba3c9c03a94357.png',  # merchandise
+}
 
 CACHE = Path('.cache/release-checks-v1')
 MAX_AGE = timedelta(hours=24)
@@ -28,7 +37,7 @@ def playable(station, checks, now):
         stamp = datetime.fromisoformat(check['checked_at'])
         if stamp.tzinfo is None or not timedelta(0) <= now - stamp <= MAX_AGE:
             raise ValueError(f"Expired or invalid playback evidence for {station['id']}; rerun with --live")
-        if check['verified'] is True:
+        if check['verified'] is True and not hold_reason(station, check['url']):
             accepted.append(check)
     streams = []
     for check in sorted(accepted, key=option_rank, reverse=True):
@@ -85,6 +94,8 @@ def build(preview, checks, registry, now, *, automatic=None):
         claims = attribution(station, registry, urls)
         for stream in streams:
             stream['stationuuids'] = stationuuids(stream['url'], claims)
+        if station.get('artwork') in REJECTED_ART:
+            station = {**station, 'artwork': None, 'artwork_colors': []}
         stations.append({**station, 'id': public_id(key), 'streams': streams, 'urls': urls,
                          'featured': key in preview['featured'], 'radiobrowser': claims})
     if not stations:
@@ -133,7 +144,7 @@ def validate(catalog, collections):
             raise ValueError(f'Invalid station identity or feature: {key}')
         urls, claims = row['urls'], row['radiobrowser']
         if (not urls or len(set(urls)) != len(urls) or urls != [s['url'] for s in row['streams']]
-                or any(not harvest.destination(url) for url in urls)):
+                or any(not harvest.destination(url) or hold_reason(row, url) for url in urls)):
             raise ValueError(f'Invalid stream URLs: {key}')
         for claim in claims:
             if (claim['source_id'] not in sources or any(u is not None and u not in urls
@@ -226,6 +237,10 @@ def main():
                 preview, _, _ = refine.build()
     else:
         preview, _, _ = assemble.load(args.batches, args.partial)
+    # Never send captured listener data to a provider during a fresh probe.
+    preview = {**preview, 'stations': [
+        {**s, 'urls': [url for url in s['urls'] if not hold_reason(s, url)]}
+        for s in preview['stations']]}
     options = {s['id']: dict.fromkeys(s['urls'], s['id']) for s in preview['stations']}
     checks = verify.verify(options, fetch=harvest.fetch if args.live else None, refresh=args.live, cache=CACHE)
     catalog, collections, unavailable = build(preview, checks, harvest.candidates(), datetime.now(timezone.utc),

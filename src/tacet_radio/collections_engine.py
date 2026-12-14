@@ -15,14 +15,18 @@ def _key(text):
     return ''.join(c for c in unicodedata.normalize('NFKD', text.casefold()) if c.isalnum())
 
 
+def _host(url):
+    try:
+        return (urlsplit(url).hostname or '').removeprefix('www.')
+    except ValueError:
+        return ''
+
+
 def _signals(station, bank):
     # A site can host many different programs. Use it for spacing, never as
     # identity on its own. Likewise, don't infer a network from a stream CDN.
     home = station.get('homepage') or ''
-    try:
-        host = (urlsplit(home).hostname or '').removeprefix('www.')
-    except ValueError:
-        host = ''
+    host = _host(home)
     groups = {('site', host), ('bank', bank), ('network', station.get('network_id'))}
     groups = {(kind, value) for kind, value in groups if value}
 
@@ -48,7 +52,11 @@ def _signals(station, bank):
             if len(brand) >= 6 and len(suffix) == 2 and title in {brand, brand + suffix, brand + 'radio' + suffix}:
                 identity.add(('brand-only', brand))
             subtitle = _key(re.split(r'\s+[–—-]\s+|:\s+', name, maxsplit=1)[-1])
-            if subtitle:
+            # In "Funk - Radio Caprice" the suffix names the bank, not the program.
+            brands = {brand, _key(bank or '')}
+            if host == 'radcap.ru':
+                brands.add('radiocaprice')
+            if subtitle and subtitle not in brands and subtitle.removeprefix('radio') not in brands:
                 identity.add(('site-channel', host, subtitle))
         # E.g. "SomaFM: Groove Salad" and "Groove Salad" on the same bank.
         for kind, value in groups:
@@ -56,6 +64,10 @@ def _signals(station, bank):
             channel = title.removeprefix(brand).removesuffix(brand)
             if channel:
                 identity.add((kind, value, channel))
+    # Fill gaps in spacing only, not identity or catalog network membership.
+    if not bank and re.search(r'^radio art\b|\bradio art$', name, re.I):
+        if any(re.search(r'(?:^|\.)radioart\.(?:com|online)$', _host(url)) for url in urls | {home}):
+            groups.add(('bank', 'radio-art'))
     return identity, groups
 
 
