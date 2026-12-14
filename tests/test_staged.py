@@ -153,3 +153,59 @@ def test_extract_normalizes_only_for_comparison_and_prefers_exact_selected_sourc
         row = {'sources': sources, 'indices': indices}
         assert staged.advance('extract', row, {'facts': [fact]}) == 'write'
         assert row['facts'] == [{'source': expected, **fact}]
+
+
+def test_default_card_requests_keep_original_cache_keys():
+    row = {**ITEM, 'domain': 'a.example', 'sources': enrich.sources(ITEM, True), 'indices': [1],
+           'facts': [FACT], 'candidate': CARD}
+    payloads = [staged.request_for(s, row, cards=True) for s in staged.PROMPTS]
+    assert staged.digest(payloads) == '60238aa1f577daf3bf61f50b818e3dff606856f558e2ab44ee3a395e8839dd42'
+
+
+def test_contextual_card_uses_cached_provenance_and_independent_verification(monkeypatch):
+    item = {**ITEM, 'name': 'Example Jazz 90.7 FM', 'domain': 'a.example', 'metadata': '',
+            'pages': [{'final': 'https://a.example/', 'text': 'Example Jazz and Example Pop'},
+                      {'final': 'https://shows.a.example/schedule',
+                       'text': 'Example Jazz weekly: local jazz from Montréal'}]}
+    calls = {}
+    outputs = {'identify': {'indices': [1], 'reason': 'Station schedule'}, 'extract': {'facts': [FACT]},
+               'write': CARD, 'verify': {'approved': False, 'reason': 'Title mismatch'}}
+
+    def complete(payload, token):
+        stage = payload['response_format']['json_schema']['name']
+        calls[stage] = json.loads(payload['messages'][1]['content'])
+        choice = {'message': {'content': json.dumps(outputs[stage])}, 'finish_reason': 'stop'}
+        return {'choices': [choice], 'usage': {'cost': .001}}, False
+
+    monkeypatch.setattr(staged, 'completion', complete)
+    row = staged.run({'a': item}, None, 0, cards=True, contextual=True)['rows']['a']
+    assert row['status'] == 'rejected' and 'card' not in row
+    assert calls['identify']['domain'] == item['domain']
+    assert calls['identify']['metadata_url'] == item['metadata_url']
+    assert calls['identify']['source_urls'] == {'0': item['pages'][0]['final'], '1': item['pages'][1]['final']}
+    assert calls['extract']['source_urls'] == {'1': item['pages'][1]['final']}
+    assert calls['extract']['excerpts'] == {'1': item['pages'][1]['text']}
+    assert calls['write']['facts'] == [{'source': 1, **FACT}]
+    assert calls['verify'] == {**calls['identify'], 'proposed': CARD}
+
+    outputs['extract'] = {'facts': [{**FACT, 'quote': 'Example Jazz and Example Pop'}]}
+    del item['domain']
+    row = staged.run({'a': item}, None, 0, cards=True, contextual=True)['rows']['a']
+    assert row['status'] == 'unmatched' and 'candidate' not in row
+
+
+def test_contextual_guidance_preserves_card_rules_and_writer_requests():
+    row = {**ITEM, 'sources': enrich.sources(ITEM, True), 'indices': [1], 'facts': [FACT], 'candidate': CARD}
+    for stage in staged.PROMPTS:
+        original = staged.request_for(stage, row, cards=True)
+        contextual = staged.request_for(stage, row, cards=True, contextual=True)
+        if stage in ('write', 'shorten'):
+            assert contextual == original
+            continue
+        prompt = contextual['messages'][0]['content']
+        assert staged.ATTRIBUTION in prompt and staged.RULES in prompt
+        assert contextual['response_format'] == original['response_format']
+        if stage == 'verify':
+            assert staged.CARD_CHECK in prompt
+        else:
+            assert staged.CONTEXT_TASKS[stage] in prompt

@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import tomllib
 
-from . import aliases, assemble, checkpoints, enrich, genre_check, identity_review, refine, staged
+from . import aliases, assemble, checkpoints, enrich, genre_check, harvest, identity_review, refine, staged
 from .collections_engine import sequence
 from .editorial import digest
 from .listening import playlist
@@ -136,10 +136,10 @@ def evaluate(stations, runs, items, token, budget, workers):
     return genres, judgments
 
 
-def build(token=None, budget=0, workers=4):
+def build(token=None, budget=0, workers=4, *, reconsidered=False):
     items = briefs()
     runs = {}
-    preview, base, _ = refine.build(evidence=runs)
+    preview, base, _ = refine.build(evidence=runs, reconsidered=reconsidered)
     if preview['collections']:
         raise ValueError('Remove explicit collection lists before using automatic collections')
     banks = json.loads(Path('data/banks.json').read_text())
@@ -147,7 +147,7 @@ def build(token=None, budget=0, workers=4):
     protected = set(preview['featured']) | set(banks.get('possible_fallback', []))
     protected.update(s['id'] for s in preview['stations'] if any(
         k in identities or not k.startswith('rb-') for k in s['source_ids']))
-    stations, merges = aliases.resolve(preview['stations'], protected)
+    stations, merges = aliases.resolve(preview['stations'], protected, registry=harvest.candidates())
     families = {k: g['bank'] for g in banks['channels'].values() for k in g['members']}
     families = {s['id']: families[s['id']] for s in stations if s['id'] in families}
     genres, fits = evaluate(stations, runs, items, token, budget, workers)
@@ -165,6 +165,7 @@ def build(token=None, budget=0, workers=4):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true', help='purchase missing judgments only; no searches')
+    parser.add_argument('--reconsidered', action='store_true', help='replay the cached editorial reassessment')
     parser.add_argument('--budget', type=float, default=0)
     parser.add_argument('--router-workers', type=int, default=4)
     args = parser.parse_args()
@@ -178,7 +179,7 @@ def main():
         before = checkpoints.cached_keys()
         catalog = None
         try:
-            catalog, report = build(token, args.budget, args.router_workers)
+            catalog, report = build(token, args.budget, args.router_workers, reconsidered=args.reconsidered)
         finally:
             usage, _ = checkpoints.usage_since(before)
             usage['complete'] = catalog is not None

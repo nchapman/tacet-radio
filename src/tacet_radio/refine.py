@@ -60,7 +60,7 @@ def finish(stations, rows, decisions, identities, banks):
     return catalog, {'merges': merges, 'rectangular_logos': recovered}
 
 
-def build(token=None, budget=0, workers=4, *, evidence=None):
+def build(token=None, budget=0, workers=4, *, evidence=None, reconsidered=False):
     frozen = checkpoints.fingerprint()
     paths = assemble.batch_paths()
     # Do not let changing featured picks or holds change which repairs cost money.
@@ -87,6 +87,12 @@ def build(token=None, budget=0, workers=4, *, evidence=None):
         raise ValueError('Incomplete repair outcomes')
     new, approved = additions(rows, outcomes, view, bool(token))
     rows.update(approved)
+    if reconsidered:
+        from . import reconsider
+        extra, verified, _ = reconsider.build({'inputs': frozen, 'snapshot': audit['snapshot'],
+                                               'repairs': outcomes}, view, workers=workers)
+        new.extend(extra)
+        rows.update(verified)
     catalog, report = finish(original['stations'] + new, rows, decisions, identities, banks)
     if checkpoints.fingerprint() != frozen:
         raise ValueError('Inputs changed during refinement')

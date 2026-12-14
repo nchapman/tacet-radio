@@ -219,9 +219,12 @@ def main():
     edition = parser.add_mutually_exclusive_group()
     edition.add_argument('--refined', action='store_true', help='offline replay of complete repaired and consolidated cards')
     edition.add_argument('--curated', action='store_true', help='also replay genre checks and automated collections')
+    parser.add_argument('--reconsidered', action='store_true', help='include cached reassessment with --curated')
     parser.add_argument('--output', required=True, type=Path, help='new local directory; also writes <output>.v1.zip')
     parser.add_argument('batches', nargs='*', type=Path)
     args = parser.parse_args()
+    if args.reconsidered and not args.curated:
+        parser.error('--reconsidered requires --curated')
     if any(p.exists() or p.is_symlink() for p in (args.output, archive_path(args.output))):
         parser.error('Output directory and archive must not exist')
     automatic = None
@@ -232,7 +235,7 @@ def main():
         # Release --live is playback only. Never authorize paid editorial work here.
         with checkpoints.exclusive():
             if args.curated:
-                preview, automatic = curate.build()
+                preview, automatic = curate.build(reconsidered=args.reconsidered)
             else:
                 preview, _, _ = refine.build()
     else:

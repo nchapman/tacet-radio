@@ -890,6 +890,31 @@ so changing one brief does not repurchase other briefs or genre checks. New
 spending stops between worker groups. Retain `collection-usage.jsonl` and the
 original completion reservations. No new search, image or station fetch occurs.
 
+### Reassess missed musical destinations
+
+After refinement, run `uv run python -m tacet_radio.reconsider` for offline
+replay. Add `--live --budget USD --router-workers 32` with an OpenRouter key
+to buy missing judgments and retrieve artwork. `--selection-only` stops before
+attribution. This pass never fetches pages or purchases searches: it checks
+original selection fingerprints against cached excerpts and reuses only the
+original successful search, if any. Missing or changed evidence stops the run.
+It leaves verified drafts, completed corrections and overlap holds alone.
+
+The second rubric asks what musical choices give listeners a reason to return,
+not whether a genre is narrow. Earlier positive cases stopped at attribution
+or extraction go directly to contextual drafting. Provenance helps identify
+main broadcasts and schedules but cannot supply musical facts. Exact quotes
+and independent whole-card verification still apply. See `reconsideration.json`
+and `reconsider-usage.jsonl` under `data/pipeline/` for results and spend.
+
+Use `curate --reconsidered` to include these cards before consolidation and
+collection selection (authorize new genre and fit judgments separately as
+above). Use `release --curated --reconsidered` to replay that edition. Without
+`--reconsidered` both commands omit the second pass. Aliases require matching
+service evidence, not just similar titles. Inspect `collection-audit.json` for
+retired IDs and remaining identity leads; upstream listings and URLs survive
+consolidation. No reassessment automatically features a station.
+
 An uncertain collection POST stops the run. Do not delete its reservation or
 retry it. After inspecting `collection-usage.jsonl`, you can explicitly abstain
 on that judgment by listing its full request hash in a JSON array at

@@ -35,6 +35,16 @@ def test_dance_wave_composite_extensions_preserve_copy_provenance_and_audio():
     assert resolve(rows, {'opus', 'aac'}) == (rows, [])
 
 
+@pytest.mark.parametrize('conflict', [{'iso_3166_2': 'CA-BC'}, {'language': 'french'}, {'countrycode': 'US'}])
+def test_registry_edition_conflicts_veto_even_matching_provider_mounts(conflict):
+    rows = [card('a', 'https://stream.laut.fm/north'), card('b', 'https://stream.laut.fm/north.pls')]
+    listing = dict(countrycode='CA', iso_3166_2='CA-AB', language='english', hold=None)
+    registry = {k: {'listings': {k: dict(listing)}} for k in 'ab'}
+    assert len(resolve(rows, set(), registry=registry)[0]) == 1
+    registry['b']['listings']['b'].update(conflict)
+    assert resolve(rows, set(), registry=registry) == (rows, [])
+
+
 def test_translated_bossa_channel_with_radio_garden_attribution():
     page = 'https://montecarlo.ru/online/monte-carlo-bossa'
     url = 'https://mc-mcbossa.hostingradio.ru/mcbossa96.aacp'
@@ -118,3 +128,77 @@ def test_no_transitive_merges_or_shared_network_page():
                  'https://dancewave.online/Other', 'https://dancewave.online/?service=other'):
         b['homepage'] = home
         assert resolve([a, b], set()) == ([a, b], [])
+
+
+@pytest.mark.parametrize('left,right', [
+    ('stream.radioparadise.com/beyond-flacm', 'stream.radioparadise.com/beyond-192'),
+    ('stream.radiofrance.fr/fip/fip_hifi.m3u8?id=radiofrance', 'icecast.radiofrance.fr/fip-hifi.aac'),
+    ('stream.radiofrance.fr/fip/fip.m3u8', 'stream.radiofrance.fr/fip/fip_hifi.m3u8'),
+    ('streaming.live365.com/a73754', 'ais-edge37-live365-dal02.cdnstream.com/a73754'),
+    ('stream-163.zeno.fm/mrutsyhkc3quv', 'stream.zeno.fm/mrutsyhkc3quv'),
+    ('stream.rockantenne.de/heavy-metal/stream/aacp', 'mp3channels.webradio.rockantenne.de/heavy-metal.aac'),
+    ('stream.laut.fm/flyflew', 'flyflew.stream.laut.fm/flyflew?ref=web-app&start_time=1732694806477'),
+    ('25453.live.streamtheworld.com/RADIO_NOVAAAC_H.aac', '25453.live.streamtheworld.com/RADIO_NOVAAAC_L.aac'),
+    ('stream.laut.fm/southern-rock_radio.pls', 'southern-rockradio.stream.laut.fm/southern-rock_radio'),
+    ('streams.radiobob.de/bob-grunge/mp3-192', 'streams.radiobob.de/bob-grunge/mp3-192/streams.radiobob.de/'),
+    ('playerservices.streamtheworld.com/api/livestream-redirect/WXXIFMAAC.aac',
+     'playerservices.streamtheworld.com/api/livestream-redirect/WXXIFM.mp3'),
+])
+def test_provider_channel_across_homepages(left, right):
+    a = card('a', 'http://' + left, page=None, name='Station - One')
+    b = card('b', 'https://' + right, name='Station One')
+    b['streams'][0]['bitrate'] = 320
+    result, report = resolve([a, b], {'a'})
+    merged, = result
+    assert merged['id'] == 'a' and merged['source_ids'] == ['a', 'b']
+    assert merged['urls'] == b['urls'] + a['urls']
+    assert report == [{'id': 'a', 'aliases': ['b'], 'basis': 'provider_channel_and_title'}]
+    assert resolve([b, a], {'a'}) == (result, report)
+    assert resolve(result, set()) == (result, [])
+    assert resolve([a, b], {'a', 'b'}) == ([a, b], [])
+
+
+@pytest.mark.parametrize('left,right', [
+    ('stream.radioparadise.com/beyond-192', 'stream.radioparadise.com/beyond-fr-192'),
+    ('stream.radiofrance.fr/fip/fip.m3u8', 'stream.radiofrance.fr/fip/fipmetal.m3u8'),
+    ('stream.radiofrance.fr/fip/fip.m3u8', 'icecast.radiofrance.fr/fip-hifi.aac?id=radiofrance&lang=de'),
+    ('streaming.live365.com/a73754', 'streaming.live365.com/a73754_2'),
+    ('stream.zeno.fm/mrutsyhkc3quv', 'stream.zeno.fm.other.org/mrutsyhkc3quv'),
+    ('stream.laut.fm/dance', 'retro.stream.laut.fm/dance'),
+    ('streams.radiobob.de/bob-grunge/mp3-192', 'streams.radiobob.de/bob-grunge/mp3-192/regional/'),
+    ('stream.srg-ssr.ch/m/rsc_fr/mp3_128', 'stream.srg-ssr.ch/m/rsc_de/aacp_96'),
+    ('uk2.streamingpulse.com/ssl/vcr2', 'uk2.streamingpulse.com/ssl/vcr1'),
+    ('kathy.torontocast.com:2695/stream', 'kathy.torontocast.com:2145/stream'),
+])
+def test_not_a_shared_provider_channel(left, right):
+    rows = [card('a', 'https://' + left), card('b', 'https://' + right)]
+    assert resolve(rows, set()) == (rows, [])
+
+
+def test_provider_channel_cannot_bridge_fallback_or_conflicting_metadata():
+    root = 'https://stream.radioparadise.com/'
+    a = card('a', root + 'beyond-192', page=None)
+    b = card('b', root + 'beyond-flac')
+    for extra in (root + 'serenity', 'https://example.com/stream'):
+        rows = [a, b, card('c', *b['urls'], extra)]
+        assert resolve(rows, set()) == (rows, [])
+    for field in ('language', 'country', 'state', 'network_id', 'content_type'):
+        rows = [dict(a, **{field: 'one'}), b, dict(a, id='c', **{field: 'two'})]
+        assert resolve(rows, set()) == (rows, [])
+    for suffix in (' +', ' FR', ' 2'):
+        rows = [a, dict(b, name=b['name'] + suffix)]
+        assert resolve(rows, set()) == (rows, [])
+
+
+@pytest.mark.parametrize('suffixes', [('mp3', 'aac'), ('320k-aac', '32k-mp3')])
+def test_dash_codec_renditions_require_named_mount_and_common_page(suffixes):
+    a, b = [card(ext, f'https://cdn.org/retrodance-{ext}') for ext in suffixes]
+    assert len(resolve([a, b], set())[0]) == 1
+    b['homepage'] = None
+    assert resolve([a, b], set()) == ([a, b], [])
+
+
+def test_mixed_channel_is_not_retried_as_a_page_match():
+    url = 'https://icecast.radiofrance.fr/retrodance-hifi.aac'
+    rows = [card('a', url), card('b', url + '?id=radiofrance', 'https://other.org/stream')]
+    assert resolve(rows, set()) == (rows, [])

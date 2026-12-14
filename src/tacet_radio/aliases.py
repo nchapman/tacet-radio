@@ -1,4 +1,4 @@
-"""Consolidate corroborated alternate audio deliveries on a station-specific page."""
+"""Consolidate corroborated alternate audio deliveries on curated station cards."""
 from collections import defaultdict
 import re
 from urllib.parse import urlsplit
@@ -25,7 +25,7 @@ _SERVICE_FEEDS = {
         ('WXYC 89.3FM', 'https://audio-mp3.ibiblio.org/wxyc.mp3'),
     },
 }
-_CODEC = re.compile(r'\.(?:flac\.ogg|flac|ogg|opus|aac|mp3)$')
+_CODEC = re.compile(r'(?:\.(?:flac\.ogg|flac|ogg|opus|aac|mp3)|-(?:[0-9]{2,3}k-)?(?:aac|mp3))$')
 _GENERIC = {'live', 'stream', 'radio', 'audio', 'listen', 'main', 'default', 'autodj', 'icecast'}
 
 
@@ -87,15 +87,104 @@ def _basis(page, rows):
         return 'homepage_and_audio_mount'
 
 
-def resolve(stations, protected):
-    """Keep surviving catalog order and pinned IDs; report each retired alias."""
-    available = {r['id']: r for r in stations}
+def _channel(url):
+    """Provider-scoped service IDs, not general URL equivalence rules."""
+    parts = _parts(url)
+    if not parts or parts.port is not None:
+        return None
+    host, path, query = parts.hostname, parts.path, parts.query
+    if host in {'icecast.radiofrance.fr', 'stream.radiofrance.fr'} and query in ('', 'id=radiofrance'):
+        pattern = (r'/([a-z0-9]+)-hifi\.aac' if host == 'icecast.radiofrance.fr'
+                   else r'/([a-z0-9]+)/\1(?:_hifi)?\.m3u8')
+        if match := re.fullmatch(pattern, path):
+            return 'radiofrance', match[1]
+    if re.fullmatch(r'(?:[a-z0-9-]+\.)?stream\.laut\.fm', host):
+        if query and not re.fullmatch(r't302=[0-9_-]+&uuid=[a-f0-9-]{36}|ref=web-app&start_time=\d+', query):
+            return None
+        if match := re.fullmatch(r'/([a-z0-9_-]+)(?:\.m3u|\.pls)?', path):
+            relay = match[1].replace('_', '')
+            if host in {'stream.laut.fm', f'{relay}.stream.laut.fm'}:
+                return 'laut.fm', match[1]
+    if query:
+        return None
+    if host == 'stream.radioparadise.com':
+        if match := re.fullmatch(r'/([a-z0-9]+)(?:-(?:32|128|192|320|flacm?))?', path):
+            return host, match[1]
+    if (host == 'streaming.live365.com' or re.fullmatch(r'ais-edge\d+-live365-dal02\.cdnstream\.com', host)):
+        if re.fullmatch(r'/a\d{5}', path):
+            return 'live365', path
+    if re.fullmatch(r'stream(?:-\d+)?\.zeno\.fm', host) and re.fullmatch(r'/[a-z0-9]{12,}', path):
+        return 'zeno.fm', path
+    if re.fullmatch(r'(?:stream|s\d+-webradio|mp3channels\.webradio)\.rockantenne\.de', host):
+        if match := re.fullmatch(r'/([a-z0-9-]+)(?:/stream(?:/mp3|/aacp)?|\.aac)?', path):
+            return 'rockantenne', match[1]
+    if host in {'streams.radiobob.de', 'stream.sunshine-live.de'}:
+        if match := re.fullmatch(r'/([a-z0-9-]+)/(?:mp3|aac)-\d+(?:/' + re.escape(host) + r')?/?', path):
+            return host, match[1]
+    if re.fullmatch(r'\d+\.live\.streamtheworld\.com', host):
+        if match := re.fullmatch(r'/([A-Z0-9_]+)AAC_[HL]\.aac', path):
+            return host, match[1]
+    if host == 'playerservices.streamtheworld.com':
+        if match := re.fullmatch(r'/api/livestream-redirect/([A-Z0-9]+FM)(?:AAC\.aac|\.mp3)', path):
+            return host, match[1]
+
+
+def _groups(stations):
     pages = defaultdict(list)
-    for row in available.values():
+    channels = defaultdict(list)
+    ambiguous = set()
+    grouped = set()
+    for row in stations:
         if page := _page(row.get('homepage') or ''):
             pages[page].append(row)
-    report = []
+        # A fallback or unrecognised second URL is not corroboration. Never
+        # connect channel groups through a multi-service card.
+        keys = {_channel(url) for url in row['urls']}
+        if len(keys) == 1 and None not in keys:
+            channels[keys.pop()].append(row)
+        elif len(keys) > 1:
+            ambiguous.update(keys)
+            grouped.add(row['id'])
+
+    for channel, rows in sorted(channels.items()):
+        if len(rows) < 2:
+            continue
+        grouped.update(r['id'] for r in rows)
+        if channel in ambiguous:
+            continue
+        # Keep the established audit basis when the complete page already matches.
+        page = _page(rows[0].get('homepage') or '')
+        if page and pages[page] == rows and (basis := _basis(page, rows)):
+            yield rows, basis
+            continue
+        titles = {re.sub(r'[\s!–-]+', '', r['name'].casefold()) for r in rows}
+        if len(titles) == 1 and '' not in titles:
+            yield rows, 'provider_channel_and_title'
+    # Do not retry a subset of a conflicting or multiply pinned channel on
+    # the weaker page rule, or fold a survivor into another group.
     for page, rows in sorted(pages.items()):
+        if len(rows) > 1 and not any(r['id'] in grouped for r in rows):
+            if basis := _basis(page, rows):
+                yield rows, basis
+
+
+def _compatible(rows, registry):
+    listings = [listing for row in rows for source in row['source_ids']
+                for listing in registry[source]['listings'].values() if not listing['hold']]
+    for field in ('countrycode', 'iso_3166_2'):
+        if len({listing[field] for listing in listings if listing[field]}) > 1:
+            return False
+    languages = [{v.strip().casefold() for v in listing['language'].split(',') if v.strip()}
+                 for listing in listings]
+    known = [language for language in languages if language]
+    return not known or bool(set.intersection(*known))
+
+
+def resolve(stations, protected, *, registry=None):
+    """Keep surviving catalog order and pinned IDs; report each retired alias."""
+    available = {r['id']: r for r in stations}
+    report = []
+    for rows, basis in _groups(available.values()):
         ids = {r['id'] for r in rows}
         pinned = ids & protected
         if len(ids) < 2 or len(pinned) > 1:
@@ -103,8 +192,7 @@ def resolve(stations, protected):
         if any(len({r[field] for r in rows if r.get(field)}) > 1
                for field in ('language', 'content_type')):
             continue
-        basis = _basis(page, rows)
-        if not basis:
+        if registry is not None and not _compatible(rows, registry):
             continue
         # Keep the fuller editorial card; _combine ranks its audio separately.
         primary = max(pinned or ids, key=lambda k: (len(available[k].get('genres', [])),
