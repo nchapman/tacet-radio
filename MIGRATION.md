@@ -943,8 +943,9 @@ receiving stale or truncated text. To update a pending entry, read its
 caption. Replay `uv run python -m tacet_radio.curate --reconsidered` offline.
 Refresh the frozen edition to carry new captions into playback automation.
 
-After local release review, see [AUTOMATION.md](AUTOMATION.md) to freeze an
-edition for private playback refreshes; no upload occurs during local staging.
+After local release review, see [AUTOMATION.md](AUTOMATION.md) to start
+incremental directory sync or freeze an edition for playback-only refreshes.
+Neither uploads the staged candidate.
 
 An uncertain collection POST stops the run. Do not delete its reservation or
 retry it. After inspecting `collection-usage.jsonl`, you can explicitly abstain

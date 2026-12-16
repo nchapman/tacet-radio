@@ -1,4 +1,68 @@
-# Playback refresh and private staging
+# Catalog automation
+
+## Incremental sync on a persistent machine
+
+Use this for a changing directory. It builds a private candidate, not a GitHub
+release. The separate hosted workflow below only checks a fixed edition.
+
+Start once in the private workspace containing the full reviewed edition from
+[MIGRATION.md](MIGRATION.md), its matching registry and original unfiltered
+`.cache/radio-browser.json`. Don't overwrite that snapshot with a new download.
+Use `uv`, Python 3.11+ and `ffprobe` on `PATH`. From the repository root:
+
+```sh
+umask 077
+uv run --locked python -m tacet_radio.sync init
+uv run --locked python -m tacet_radio.sync plan --live
+uv run --locked python -m tacet_radio.sync run --live
+```
+
+`init` adopts the reviewed cards, collection scores and existing intake decisions;
+it refuses to overwrite `data/sync/`. `plan` downloads and compares the directory
+without saving changes, probing streams or buying anything. `run` also refreshes
+playback, updates the queue, rebuilds the lists and stages the result. For offline
+replay replace `--live` with `--snapshot PATH`; a run needs fresh cached checks.
+
+**Scheduling is opt-in.** For example, a daily crontab entry on a private host
+with the required tools on its cron PATH (replace the absolute path):
+
+```cron
+23 6 * * * umask 077; cd /absolute/path/to/tacet-radio && uv run --locked python -m tacet_radio.sync run --live >>data/sync/run.log 2>&1
+```
+
+By default this queues new work without buying it, even if keys are present.
+To process arrivals automatically, supply `OPENROUTER_API_KEY` and optionally
+`PARALLEL_API_KEY` through the runner's secret environment and append the approved
+`--budget USD --searches COUNT --limit COUNT` to the scheduled command. These
+are **per run**. `--budget` is a stop threshold on reported OpenRouter cost,
+not a hard cap; the last call can cross it. Searches are billed separately.
+`--limit` defaults to 100 intake attempts. A single writer lock rejects overlap.
+Monitor nonzero exits and the final JSON counts, especially `pending` and
+`deferred`. Keep logs private and rotate them.
+
+- Absent UUIDs lose their claims. A surviving feed can carry the card. A failed
+  upstream check isn't deletion: local playback decides availability. Working
+  alternatives stay, unavailable features drop out, and lists reselect from
+  supported fits on playable stations. Thin lists disappear rather than pad.
+- Returning IDs reuse their cards. A changed stream doesn't rewrite a description.
+  Rejected groups reenter only when their intake information changes. New groups
+  go through playback, research, selection, verified short copy, genres and
+  collection judgments. Only unclear or missing evidence permits one cached Fast
+  fallback. Artwork is optional. No automatic features or network assignments.
+- To regenerate one primary card, append `--force SOURCE_ID --revision LABEL` to
+  `plan` or `run`. Use its private ID (e.g. `rb-` plus the UUID), not `tacet-`.
+  Reuse the label to resume. A failed replacement leaves the good card in place.
+  Station and fit review holds apply on every run. For changes to briefs, source
+  assignments, the catalog policy or reviewed copy, replay the reviewed edition
+  and initialize a separate `--root PATH` before switching the scheduled job.
+- A suspect snapshot, widespread playback loss or failed validation stops the
+  update. The current and previous ZIPs are named by `candidate` and `rollback`
+  in `data/sync/state.json` plus `.v1.zip`. Back up `data/sync/` **and** `.cache/`
+  privately, including paid responses and reservations. Never delete `.attempt`
+  markers or pending completions to force retries. `usage.jsonl` records reported
+  usage, not a billing guarantee. Nothing here pushes or publishes.
+
+## Playback refresh and private staging
 
 `.github/workflows/playback.yml` runs **Tuesdays at 06:23 UTC** and on manual
 **Run workflow** on the default branch. Both runs build and check a new candidate

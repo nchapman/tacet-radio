@@ -74,7 +74,10 @@ def attribution(station, registry, urls):
             raise ValueError(f'Missing active radio source: {key}')
         for uid, listing in registry[key]['listings'].items():
             if listing['hold']:
-                continue
+                # An upstream outage doesn't invalidate attribution for a URL we just verified.
+                if listing['hold'] != 'failed_check' or not any(
+                        verified_url(listing.get(field)) for field in ('url', 'url_resolved')):
+                    continue
             records.append({'stationuuid': uid, 'source_id': key, 'codec': listing.get('codec') or None,
                             'url': verified_url(listing.get('url')),
                             'url_resolved': verified_url(listing.get('url_resolved')),
@@ -172,6 +175,9 @@ def archive_path(destination):
     return destination.with_name(destination.name + '.v1.zip')
 
 
+NOTICES = ('LICENSE-CATALOG.md', 'THIRD_PARTY.md')
+
+
 def files(catalog, collections, root):
     for name, document in [('catalog.json', catalog), ('collections.json', collections)]:
         data = json.dumps(document, ensure_ascii=False, separators=(',', ':'), sort_keys=True,
@@ -179,7 +185,7 @@ def files(catalog, collections, root):
         if len(data) > MAX_JSON_BYTES:
             raise ValueError(f'Oversized document: {name}')
         yield name, data
-    for name in ('LICENSE-CATALOG.md', 'THIRD_PARTY.md'):
+    for name in NOTICES:
         yield name, Path(__file__).with_name(name).read_bytes()
     for path in sorted({s['artwork'] for s in catalog['stations'] if s['artwork'] is not None}):
         if not re.fullmatch(r'artwork/[0-9a-f]{64}\.png', path):
