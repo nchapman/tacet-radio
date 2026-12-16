@@ -12,7 +12,7 @@ from zipfile import ZipFile
 from . import release, release_review
 
 
-PUBLIC = ('catalog.json', 'collections.json', 'tacet-radio.v1.zip')
+PUBLIC = ('catalog.json', 'collections.json', 'tacet-radio.zip')
 
 
 def next_tag(now, tags):
@@ -50,7 +50,7 @@ def prepare(root, target):
     streams = sum(len(s['urls']) for s in catalog['stations'])
     return (f"{catalog['station_count']:,} stations across {countries} countries, {streams:,} playback-checked "
             f"streams and {len(lineup)} curated collections.\n\n"
-            'Download **tacet-radio.v1.zip** for the complete catalog, collections and artwork. '
+            f'Download **{PUBLIC[2]}** for the complete catalog, collections and artwork. '
             'Keep the relative artwork paths intact. Both JSON files are also available separately.\n\n'
             f'Bundle SHA-256: `{digest}`')
 
@@ -65,7 +65,8 @@ def publish(root, commit):
     with TemporaryDirectory() as directory:
         target = Path(directory) / 'tacet-radio'
         notes = prepare(root, target)
-        paths = [target / name for name in PUBLIC[:2]] + [release.archive_path(target)]
+        archive = release.archive_path(target).rename(target.parent / PUBLIC[2])
+        paths = [target / name for name in PUBLIC[:2]] + [archive]
         expected = {p.name: 'sha256:' + checksum(p) for p in paths}
         # gh api expands these placeholders from the checked-out repository.
         api = 'repos/{owner}/{repo}'

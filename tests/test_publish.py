@@ -57,8 +57,9 @@ def test_only_publish_matching_draft_with_exactly_three_assets(candidate, monkey
         assert argv[0] == 'gh' and text
         if argv[1:3] == ['release', 'create']:
             assert argv[3] == tag + '.2' and '--draft' in argv and SHA in argv
+            assert [Path(p).name for p in argv[-3:]] == ['catalog.json', 'collections.json', 'tacet-radio.zip']
+            assert '**tacet-radio.zip**' in argv[argv.index('--notes') + 1]
             for path in map(Path, argv[-3:]):
-                assert path.name in publish.PUBLIC
                 assets.append({'name': path.name, 'state': 'uploaded',
                                'digest': 'sha256:' + sha256(path.read_bytes()).hexdigest()})
             assert 'state.json' not in ' '.join(argv)

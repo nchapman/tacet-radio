@@ -4,14 +4,14 @@ Tacet Radio is a curated guide to music radio around the world. Discover station
 
 Each station comes with a short description of what you’ll hear. Tacet checks the streams before publication, and your player connects directly to the broadcaster.
 
-[Download the complete catalog](https://github.com/nchapman/tacet-radio/releases/latest/download/tacet-radio.v1.zip) · [Browse releases](https://github.com/nchapman/tacet-radio/releases)
+[Download the complete catalog](https://github.com/nchapman/tacet-radio/releases/latest/download/tacet-radio.zip) · [Browse releases](https://github.com/nchapman/tacet-radio/releases)
 
 ## Try a collection
 
 The ZIP contains the station catalog, ordered collections, and artwork from the same release. No Python setup or API keys are needed. With `curl`, `unzip`, and `jq`, run this in an empty directory to see the first collection’s name and three stations with their primary stream URLs:
 
 ```sh
-curl -fL https://github.com/nchapman/tacet-radio/releases/latest/download/tacet-radio.v1.zip -o radio.zip
+curl -fL https://github.com/nchapman/tacet-radio/releases/latest/download/tacet-radio.zip -o radio.zip
 unzip -q radio.zip
 jq -r --slurpfile catalog catalog.json '
   INDEX($catalog[0].stations[]; .id) as $stations

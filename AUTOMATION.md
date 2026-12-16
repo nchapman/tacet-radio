@@ -40,7 +40,7 @@ playback and reconciliation only. Disable the workflow to pause publication.
   and recover the missing reservations **before** clearing a stranded marker.
   Never delete paid `.attempt` or pending completion files to force a retry.
 - A suspect snapshot, widespread playback loss or failed validation blocks
-  publication. Only `catalog.json`, `collections.json` and `tacet-radio.v1.zip`
+  publication. Only `catalog.json`, `collections.json` and `tacet-radio.zip`
   go into the public release. Their uploaded digests must match before it goes
   live. For a bad release, disable the workflow, mark the last good release as
   latest, fix the problem and run again. Don't roll back the billing caches.
