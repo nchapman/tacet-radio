@@ -12,9 +12,15 @@ from tacet_radio import audio, automation, harvest, verify
 
 def test_workflow_installs_locked_wheels_before_fetching_private_state():
     workflow = Path('.github/workflows/playback.yml').read_text()
-    setup, private = workflow.split('aws s3api get-object')
+    setup, private = workflow.split('bash .github/checkpoint.sh restore')
     assert '--require-hashes' in setup and '--only-binary=:all:' in setup
-    assert ' install ' not in private and ' sync ' not in private
+    assert ' install ' not in private
+    reserve = private.index('bash .github/checkpoint.sh reserve')
+    intake = private.index('tacet_radio.sync run --live')
+    save = private.index('bash .github/checkpoint.sh save')
+    assert reserve < intake < save < private.index('tacet_radio.publish')
+    assert "cron: '23 6 * * 2'" in workflow and 'workflow_dispatch:' in workflow
+    assert 'pull_request' not in workflow and 'cancel-in-progress: false' in workflow
 
 
 @pytest.fixture

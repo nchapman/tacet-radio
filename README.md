@@ -64,7 +64,7 @@ Building a new edition also requires FFmpeg's `ffprobe` and local production dat
 
 - [Catalog production](MIGRATION.md) — discovery, evidence, editorial review, and [local release staging](MIGRATION.md#stage-a-local-release-candidate).
 - [Collection design](COLLECTIONS.md) — how briefs, scoring, and sequencing work.
-- [Playback automation](AUTOMATION.md) — refresh a frozen edition without buying new searches or model evaluations. Staging does not publish a release.
+- [Weekly releases](AUTOMATION.md) — reconcile directory changes, check playback and refresh collections every Tuesday. Releases use the UTC date and a revision number, starting at `.0`.
 
 ## Licensing
 
